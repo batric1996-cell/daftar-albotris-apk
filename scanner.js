@@ -1,5 +1,5 @@
-// ماسح الباركود (V40) — ويب + Capacitor ML Kit (APK)
-// الكاميرا أعلى + الفاتورة تحتها + صوت + اهتزاز + كتم
+// ماسح الباركود (V41) — ويب + Capacitor ML Kit (APK)
+// الكاميرا أعلى + الفاتورة تحتها + صوت + اهتزاز + كتم + زر الرجوع
 
 // ===== الصوت =====
 let beepCtx = null;
@@ -559,3 +559,69 @@ function rotateBmp(source, degrees) {
 }
 
 window.addEventListener('hashchange', () => { if (emb.active || nscan.active) closeEmbeddedScanner(); });
+
+// ===== Android Back Button — رجوع خطوة فقط (لا خروج من التطبيق) =====
+(function() {
+  const initBackButton = () => {
+    try {
+      const isNative = window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform();
+      if (!isNative) return;
+
+      let AppPlugin = null;
+      try {
+        if (Capacitor.Plugins && Capacitor.Plugins.App) AppPlugin = Capacitor.Plugins.App;
+        if (!AppPlugin && typeof Capacitor.registerPlugin === 'function') AppPlugin = Capacitor.registerPlugin('App');
+      } catch (e) {}
+      if (!AppPlugin || typeof AppPlugin.addListener !== 'function') return;
+
+      const handler = () => {
+        // 1) نافذة "منتج جديد" مفتوحة → أغلقها
+        try {
+          const npm = document.getElementById('new-product-modal');
+          if (npm) { npm.remove(); return; }
+        } catch (e) {}
+
+        // 2) نافذة "إرسال كشف الحساب" مفتوحة → أغلقها
+        try {
+          const sm = document.getElementById('stmt-modal');
+          if (sm && sm.classList && sm.classList.contains('show')) {
+            sm.classList.remove('show');
+            return;
+          }
+        } catch (e) {}
+
+        // 3) الماسح مفتوح → أغلق الماسح فقط
+        try {
+          if (typeof nscan !== 'undefined' && nscan && nscan.active) {
+            if (typeof closeNativeScanner === 'function') { closeNativeScanner(); return; }
+          }
+          if (typeof emb !== 'undefined' && emb && emb.active) {
+            if (typeof closeEmbeddedScanner === 'function') { closeEmbeddedScanner(); return; }
+          }
+        } catch (e) {}
+
+        // 4) على الرئيسية → لا خروج — ابقَ
+        const hash = location.hash || '#/';
+        if (hash === '#/' || hash === '#' || hash === '') return;
+
+        // 5) ليس على الرئيسية → رجوع خطوة
+        try {
+          window.history.back();
+        } catch (e) {
+          try { location.hash = '#/'; } catch (e2) {}
+        }
+      };
+
+      try {
+        const p = AppPlugin.addListener('backButton', handler);
+        if (p && typeof p.catch === 'function') p.catch(e => console.warn('backButton listener failed', e));
+      } catch (e) { console.warn('backButton addListener failed', e); }
+    } catch (e) { console.warn('backButton init failed', e); }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(initBackButton, 300));
+  } else {
+    setTimeout(initBackButton, 300);
+  }
+})();
