@@ -1,0 +1,8 @@
+{
+  "appId": "com.batric.daftaralbotris",
+  "appName": "بقالة البوتريس",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  }
+}
