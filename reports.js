@@ -123,7 +123,7 @@ async function sendReportToWhatsApp(filename, elementId, onSuccess, sendBtnId) {
   }
 }
 
-// حساب حركة الزبون حتى تاريخ معين (لتقرير يومي سابق أو حالي)
+// حساب حركة الزبون حتى تاريخ معين
 function calcCustomerUpToDate(customerId, targetDate, invoices, items, payments) {
   const cid = Number(customerId);
   const allInvoices = (invoices || []).filter(inv =>
@@ -424,10 +424,8 @@ function renderDailyReportScreen(app) {
     });
 
     const filename = 'بقالة البوتريس - تقرير يومي - ' + dateDisplay + ' - ' + time12.replace(':', '-');
-    document.getElementById('btn-save-pdf').addEventListener('click', () => printReportPDF(filename));
-    document.getElementById('btn-send-wa').addEventListener('click', () => {
-      sendReportToWhatsApp(filename, 'report-content', () => {}, 'btn-send-wa');
-    });
+    document.getElementById('btn-save-pdf').addEventListener('click', () => saveReportPDF(filename, 'report-content'));
+    document.getElementById('btn-send-wa').addEventListener('click', () => shareReportPDF(filename, 'report-content', 'btn-send-wa'));
   }).catch(err => {
     console.error('خطأ التقرير اليومي', err);
     app.innerHTML = '<div class="page"><div class="empty-state">حدث خطأ في التقرير</div></div>';
@@ -611,10 +609,8 @@ function renderDailyReportWithDate(app, dateStr) {
     });
 
     const filename = 'بقالة البوتريس - تقرير يومي - ' + dateDisplay + ' - ' + time12.replace(':', '-');
-    document.getElementById('btn-save-pdf').addEventListener('click', () => printReportPDF(filename));
-    document.getElementById('btn-send-wa').addEventListener('click', () => {
-      sendReportToWhatsApp(filename, 'report-content', () => {}, 'btn-send-wa');
-    });
+    document.getElementById('btn-save-pdf').addEventListener('click', () => saveReportPDF(filename, 'report-content'));
+    document.getElementById('btn-send-wa').addEventListener('click', () => shareReportPDF(filename, 'report-content', 'btn-send-wa'));
   }).catch(err => {
     console.error('خطأ التقرير اليومي', err);
     app.innerHTML = '<div class="page"><div class="empty-state">حدث خطأ في التقرير</div></div>';
@@ -769,12 +765,142 @@ function renderMonthlyReportScreen(app, monthStr) {
     document.getElementById('year-sel').addEventListener('change', goMonth);
 
     const filename = 'بقالة البوتريس - تقرير شهري - ' + monthLabel + ' - ' + time12.replace(':', '-');
-    document.getElementById('btn-save-pdf').addEventListener('click', () => printReportPDF(filename));
-    document.getElementById('btn-send-wa').addEventListener('click', () => {
-      sendReportToWhatsApp(filename, 'report-content', () => {}, 'btn-send-wa');
-    });
+    document.getElementById('btn-save-pdf').addEventListener('click', () => saveReportPDF(filename, 'report-content'));
+    document.getElementById('btn-send-wa').addEventListener('click', () => shareReportPDF(filename, 'report-content', 'btn-send-wa'));
   }).catch(err => {
     console.error('خطأ التقرير الشهري', err);
     app.innerHTML = '<div class="page"><div class="empty-state">حدث خطأ في التقرير الشهري</div></div>';
   });
+}
+
+// ============================================
+// حفظ ومشاركة PDF — Capacitor Filesystem + Share
+// ============================================
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function getCapPlugin(name) {
+  try {
+    if (window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform()) {
+      if (Capacitor.Plugins && Capacitor.Plugins[name]) return Capacitor.Plugins[name];
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function saveReportPDF(filename, elementId) {
+  const targetId = elementId || 'report-content';
+  try {
+    const pdf = await generateReportPDF(targetId);
+    const blob = pdf.output('blob');
+    const safeName = String(filename || 'report').replace(/[\\/:*?"<>|]/g, '_');
+    const fullName = safeName + '.pdf';
+
+    const FS = getCapPlugin('Filesystem');
+    if (FS) {
+      // محاولة 1: التنزيلات العامة
+      try {
+        await FS.writeFile({
+          path: 'Download/' + fullName,
+          data: await blobToBase64(blob),
+          directory: 'EXTERNAL_STORAGE',
+          recursive: true
+        });
+        if (typeof showInvoiceToast === 'function') showInvoiceToast('✓ تم حفظ PDF في التنزيلات');
+        else alert('✓ تم حفظ PDF في التنزيلات');
+        return;
+      } catch (e1) { console.warn('ExternalStorage failed', e1); }
+
+      // محاولة 2: Documents
+      try {
+        await FS.writeFile({
+          path: fullName,
+          data: await blobToBase64(blob),
+          directory: 'DOCUMENTS',
+          recursive: true
+        });
+        if (typeof showInvoiceToast === 'function') showInvoiceToast('✓ تم حفظ PDF');
+        else alert('✓ تم حفظ PDF في مجلد Documents');
+        return;
+      } catch (e2) { console.warn('Documents failed', e2); }
+    }
+
+    // Fallback: تنزيل المتصفح (PWA)
+    pdf.save(fullName);
+    if (typeof showInvoiceToast === 'function') showInvoiceToast('✓ تم حفظ PDF');
+  } catch (e) {
+    console.error('PDF save error', e);
+    alert('حدث خطأ في إنشاء PDF');
+  }
+}
+
+async function shareReportPDF(filename, elementId, btnId) {
+  const btn = btnId ? document.getElementById(btnId) : null;
+  const oldHTML = btn ? btn.innerHTML : '';
+  try {
+    if (btn) { btn.disabled = true; btn.innerHTML = '⏳...'; }
+    const targetId = elementId || 'report-content';
+    const pdf = await generateReportPDF(targetId);
+    const blob = pdf.output('blob');
+    const safeName = String(filename || 'report').replace(/[\\/:*?"<>|]/g, '_');
+    const fullName = safeName + '.pdf';
+
+    const FS = getCapPlugin('Filesystem');
+    const SH = getCapPlugin('Share');
+
+    if (FS && SH) {
+      try {
+        const result = await FS.writeFile({
+          path: 'share_' + Date.now() + '.pdf',
+          data: await blobToBase64(blob),
+          directory: 'CACHE',
+          recursive: true
+        });
+        await SH.share({
+          title: fullName,
+          text: 'بقالة البوتريس',
+          files: [result.uri],
+          dialogTitle: 'إرسال PDF'
+        });
+        return;
+      } catch (e) {
+        console.warn('Capacitor Share failed', e);
+      }
+    }
+
+    if (navigator.canShare) {
+      const file = new File([blob], fullName, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: fullName,
+            text: 'بقالة البوتريس'
+          });
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+    }
+
+    pdf.save(fullName);
+    alert('تم حفظ PDF. أرفقه في واتساب يدوياً.');
+  } catch (e) {
+    console.error('PDF share error', e);
+    alert('حدث خطأ في إنشاء PDF');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = oldHTML; }
+  }
 }
