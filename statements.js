@@ -8,7 +8,6 @@ function formatShortDate(isoDate) {
   return parseInt(p[2]) + ' ' + getMonthNameAr(parseInt(p[1])) + ' ' + p[0];
 }
 
-// الرصيد السابق والفترة والرصيد المتراكم
 function calcCustomerStatement(customerId, fromDate, toDate, invoices, items, payments) {
   const cid = Number(customerId);
   const allInvoices = (invoices || []).filter(inv =>
@@ -18,7 +17,6 @@ function calcCustomerStatement(customerId, fromDate, toDate, invoices, items, pa
     Number(p.customer_id) === cid && p.payment_date
   );
 
-  // الرصيد السابق (كل ما قبل fromDate)
   const previousInvoiceIds = new Set();
   allInvoices.forEach(inv => { if (inv.invoice_date < fromDate) previousInvoiceIds.add(inv.id); });
   let previousSales = 0;
@@ -29,7 +27,6 @@ function calcCustomerStatement(customerId, fromDate, toDate, invoices, items, pa
   allPayments.forEach(p => { if (p.payment_date < fromDate) previousPaid += (p.amount || 0); });
   const previousBalance = previousSales - previousPaid;
 
-  // حركات الفترة
   const periodInvoices = allInvoices.filter(inv =>
     inv.invoice_date >= fromDate && inv.invoice_date <= toDate
   );
@@ -84,7 +81,6 @@ function calcCustomerStatement(customerId, fromDate, toDate, invoices, items, pa
   };
 }
 
-// تحويل الرقم الدولي — يمن/سعودي/دولي
 function normalizeWhatsAppNumber(raw) {
   const digits = (raw || '').replace(/[^\d]/g, '');
   if (!digits) return { valid: false, error: 'الرجاء إدخال رقم المستلم' };
@@ -98,7 +94,6 @@ function normalizeWhatsAppNumber(raw) {
   return { valid: false, error: 'رقم غير صحيح' };
 }
 
-// حساب تواريخ الفترة
 function resolveStatementDates(period, month, year, from, to) {
   if (period === 'full') {
     return { fromDate: '0000-01-01', toDate: '9999-12-31', label: 'كل التاريخ', ok: true };
@@ -111,7 +106,6 @@ function resolveStatementDates(period, month, year, from, to) {
     const toDate = y + '-' + String(m).padStart(2, '0') + '-' + String(lastDay).padStart(2, '0');
     return { fromDate, toDate, label: getMonthNameAr(m) + ' ' + y, ok: true, month: m, year: y };
   }
-  // range
   if (from && to) {
     if (from > to) {
       return { ok: false, error: 'تاريخ البداية يجب أن يكون قبل تاريخ النهاية', label: 'فترة غير صحيحة' };
@@ -129,7 +123,6 @@ function resolveStatementDates(period, month, year, from, to) {
   return { fromDate: today, toDate: today, label: formatShortDate(today), ok: true };
 }
 
-// قوائم منسدلة
 function buildMonthsOptions(selectedMonth) {
   let h = '';
   for (let m = 1; m <= 12; m++) h += '<option value="' + m + '"' + (m === selectedMonth ? ' selected' : '') + '>' + getMonthNameAr(m) + '</option>';
@@ -185,14 +178,12 @@ function renderCustomerStatementScreen(app, query) {
       return;
     }
 
-    // تحديد الزبون
     let customer;
     if (query.customer) customer = customers.find(c => c.id === parseInt(query.customer));
     if (!customer && lastCustId) customer = customers.find(c => c.id === parseInt(lastCustId));
     if (!customer) customer = customers[0];
     setSetting('last_statement_customer', String(customer.id)).catch(() => {});
 
-    // الفترة
     const period = query.period || 'month';
     const now = new Date();
     const month = parseInt(query.month) || (now.getMonth() + 1);
@@ -217,7 +208,6 @@ function renderCustomerStatementScreen(app, query) {
     const dateDisplay = formatDateDisplay(getTodayISO());
     const customerPhone = customer.phone || ownerPhone || '';
 
-    // ===== الحركات =====
     let transactionsHtml = '';
     if (!periodError) {
       if (!stmt || stmt.transactions.length === 0) {
@@ -272,7 +262,6 @@ function renderCustomerStatementScreen(app, query) {
       }
     }
 
-    // ===== الإحصائيات =====
     const statsHtml = periodError ? '' : `
       <div class="stmt-stats-stack">
         <div class="stmt-stat-row prev">
@@ -309,18 +298,38 @@ function renderCustomerStatementScreen(app, query) {
       ? `<div class="r-empty" style="margin:20px;">${escapeHtml(periodError)}</div>`
       : `${statsHtml}<div class="r-section-title">الحركات يوم بيوم</div><div class="stmt-transactions">${transactionsHtml}</div>${checkHtml}`;
 
-    // أجزاء التاريخ للقوائم
     const fromParts = (from || getTodayISO()).split('-');
     const toParts = (to || getTodayISO()).split('-');
 
     app.innerHTML = `
+      <style>
+        .stmt-topbar-compact {
+          display: flex; gap: 6px; padding: 6px 10px; align-items: center;
+          background: #f5f5ff; border-bottom: 1px solid #e6e6ff;
+          position: sticky; top: 0; z-index: 10;
+        }
+        .stmt-topbar-compact .btn-tb {
+          background: #fff; color: #0002f3; border: 1px solid #d0d0e0;
+          padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 700;
+          cursor: pointer; font-family: inherit; white-space: nowrap;
+          flex: 1; text-align: center; line-height: 1.2;
+        }
+        .stmt-topbar-compact .btn-tb.primary {
+          background: #16a34a; color: #fff; border-color: #16a34a;
+        }
+        .stmt-topbar-compact .btn-tb:active { opacity: 0.7; }
+        .statement-controls { padding: 8px 10px !important; }
+        .statement-controls .ctrl-block { margin-bottom: 6px !important; }
+        .statement-controls .ctrl-label { font-size: 11px !important; margin-bottom: 2px !important; }
+        .statement-controls .ctrl-select { padding: 6px 8px !important; font-size: 13px !important; }
+        .statement-controls .ctrl-row { margin-bottom: 4px !important; }
+      </style>
+
       <div class="page">
-        <div class="report-top-bar">
-          <a href="#/reports" class="rab-back">→</a>
-          <div class="rab-btns">
-            <button class="rab-btn" id="stmt-btn-save">📄 حفظ PDF</button>
-            <button class="rab-btn rab-primary" id="stmt-btn-send">📤 إرسال إلى واتساب</button>
-          </div>
+        <div class="stmt-topbar-compact">
+          <a href="#/reports" class="btn-tb" style="flex:0 0 42px; text-decoration:none;">→</a>
+          <button class="btn-tb" id="stmt-btn-save">📄 PDF</button>
+          <button class="btn-tb primary" id="stmt-btn-send">📤 واتساب</button>
         </div>
 
         <div class="statement-controls">
@@ -331,7 +340,7 @@ function renderCustomerStatementScreen(app, query) {
           <div class="ctrl-block">
             <label class="ctrl-label">الفترة</label>
             <select id="stmt-period" class="ctrl-select">
-              <option value="full" ${period === 'full' ? 'selected' : ''}>كشف حساب كامل (كل التاريخ)</option>
+              <option value="full" ${period === 'full' ? 'selected' : ''}>كشف حساب كامل</option>
               <option value="month" ${period === 'month' ? 'selected' : ''}>شهر محدد</option>
               <option value="range" ${period === 'range' ? 'selected' : ''}>فترة من إلى</option>
             </select>
@@ -407,7 +416,6 @@ function renderCustomerStatementScreen(app, query) {
             <div class="sm-error" id="stmt-error"></div>
             <div class="sm-actions">
               <button class="sm-btn sm-btn-send" id="stmt-btn-confirm"><span>📤</span> إرسال عبر واتساب (PDF مرفق)</button>
-              <button class="sm-btn sm-btn-direct" id="stmt-btn-direct"><span>💬</span> فتح المحادثة مباشرة</button>
               <button class="sm-btn sm-btn-cancel" id="stmt-btn-cancel">إلغاء</button>
             </div>
           </div>
@@ -415,7 +423,6 @@ function renderCustomerStatementScreen(app, query) {
       </div>
     `;
 
-    // ===== أحداث القوائم =====
     document.getElementById('stmt-customer').addEventListener('change', (e) => {
       const q = buildStatementQuery(e.target.value, period, month, year, from, to);
       location.hash = '#/reports/statement?' + q;
@@ -448,21 +455,25 @@ function renderCustomerStatementScreen(app, query) {
       if (el) el.addEventListener('change', updateRange);
     });
 
-    // ===== حفظ PDF =====
     const cleanTime = time12.replace(':', '-');
     const filename = 'بقالة البوتريس - كشف حساب - ' + customer.name + ' - ' + periodLabel + ' - ' + cleanTime;
+
     document.getElementById('stmt-btn-save').addEventListener('click', () => {
-      printReportPDF(filename);
+      if (typeof printReportPDF === 'function') {
+        printReportPDF(filename);
+      } else if (typeof generateReportPDF === 'function') {
+        generateReportPDF('statement-report').then(pdf => pdf.save(filename + '.pdf'));
+      } else {
+        alert('دالة PDF غير متوفرة');
+      }
     });
 
-    // ===== نافذة الإرسال =====
     const modal = document.getElementById('stmt-modal');
     const phoneInput = document.getElementById('stmt-phone-input');
     const previewName = document.getElementById('stmt-preview-name');
     const previewNum = document.getElementById('stmt-preview-num');
     const errorEl = document.getElementById('stmt-error');
     const btnConfirm = document.getElementById('stmt-btn-confirm');
-    const btnDirect = document.getElementById('stmt-btn-direct');
     const btnCancel = document.getElementById('stmt-btn-cancel');
     const btnClose = document.getElementById('stmt-close');
 
@@ -476,7 +487,6 @@ function renderCustomerStatementScreen(app, query) {
         errorEl.textContent = res.error;
         errorEl.style.display = 'block';
         btnConfirm.disabled = true;
-        btnDirect.disabled = true;
         previewName.textContent = '—';
         previewNum.textContent = '';
         currentNormalized = '';
@@ -490,7 +500,6 @@ function renderCustomerStatementScreen(app, query) {
       previewNum.textContent = res.normalized;
       currentNormalized = res.normalized;
       btnConfirm.disabled = false;
-      btnDirect.disabled = false;
     }
 
     phoneInput.addEventListener('input', validatePhone);
@@ -512,61 +521,46 @@ function renderCustomerStatementScreen(app, query) {
       btnConfirm.disabled = true;
       btnConfirm.innerHTML = '<span>⏳</span> جاري التحضير...';
       try {
-        const pdf = await generateReportPDF('statement-report');
-        const blob = pdf.output('blob');
-        const file = new File([blob], filename + '.pdf', { type: 'application/pdf' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename, text: 'كشف حساب — بقالة البوتريس' });
-          closeModal();
-        } else {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename + '.pdf';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-          alert('تم حفظ الملف في التنزيلات.\nافتح واتساب وأرفقه يدوياً.');
-          closeModal();
+        let blob = null;
+        try {
+          if (typeof generateReportPDF === 'function') {
+            const pdf = await generateReportPDF('statement-report');
+            blob = pdf.output('blob');
+          }
+        } catch (e) { console.warn('PDF error', e); }
+
+        const waUrl = 'https://wa.me/' + currentNormalized + '?text=' + encodeURIComponent(
+          'كشف حساب — بقالة البوتريس\n' + customer.name + '\n' + periodLabel + '\nصدر في: ' + dateDisplay + ' — ' + time12
+        );
+
+        if (blob && navigator.canShare) {
+          const file = new File([blob], filename + '.pdf', { type: 'application/pdf' });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: filename,
+                text: 'كشف حساب — بقالة البوتريس'
+              });
+              closeModal();
+              return;
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') { closeModal(); return; }
+            }
+          }
         }
+
+        window.open(waUrl, '_blank');
+        closeModal();
       } catch (err) {
-        if (err && err.name === 'AbortError') { /* أُلغيت المشاركة */ }
-        else { console.error('خطأ', err); alert('حدث خطأ في إنشاء الملف. حاول مرة أخرى.'); }
+        console.error('خطأ', err);
+        alert('حدث خطأ. حاول مرة أخرى.');
       } finally {
         btnConfirm.innerHTML = oldHTML;
         btnConfirm.disabled = false;
       }
     });
 
-    btnDirect.addEventListener('click', async () => {
-      if (!currentNormalized) return;
-      const oldHTML = btnDirect.innerHTML;
-      btnDirect.disabled = true;
-      btnDirect.innerHTML = '<span>⏳</span> جاري التحضير...';
-      try {
-        const pdf = await generateReportPDF('statement-report');
-        const blob = pdf.output('blob');
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename + '.pdf';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        setTimeout(() => {
-          window.open('https://wa.me/' + currentNormalized, '_blank');
-          closeModal();
-        }, 800);
-      } catch (err) {
-        console.error('خطأ', err);
-        alert('حدث خطأ. حاول مرة أخرى.');
-      } finally {
-        btnDirect.innerHTML = oldHTML;
-        btnDirect.disabled = false;
-      }
-    });
   }).catch(err => {
     console.error('خطأ', err);
     app.innerHTML = '<div class="page"><div class="empty-state">حدث خطأ في التحميل</div></div>';
