@@ -1,4 +1,4 @@
-// ماسح الباركود المدمج (V35)
+// ماسح الباركود المدمج (V36) — ويب + Capacitor ML Kit (APK)
 
 let emb = {
   active: false, slot: null, stream: null, video: null, track: null,
@@ -8,12 +8,166 @@ let emb = {
   focusMin: null, focusMax: null, focusDistance: null
 };
 
+// ===== Capacitor ML Kit (داخل APK) =====
+const NATIVE_SCANNER = (function () {
+  try {
+    if (window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform()) {
+      if (typeof Capacitor.registerPlugin === 'function') return Capacitor.registerPlugin('BarcodeScanner');
+      if (Capacitor.Plugins && Capacitor.Plugins.BarcodeScanner) return Capacitor.Plugins.BarcodeScanner;
+    }
+  } catch (e) {}
+  return null;
+})();
+
+let nscan = {
+  active: false, slot: null, onScan: null, listener: null,
+  processing: false, lastCode: null, lastAt: 0, hideBtn: null,
+  savedBgs: [], curtains: [], styleEl: null
+};
+
+async function openNativeScanner(slotId, onScan, options) {
+  const slot = document.getElementById(slotId);
+  if (!slot) return;
+
+  try {
+    let perm = await NATIVE_SCANNER.checkPermissions();
+    if (!perm || perm.camera !== 'granted') {
+      perm = await NATIVE_SCANNER.requestPermissions();
+    }
+    if (!perm || perm.camera !== 'granted') {
+      alert('يجب السماح باستخدام الكاميرا');
+      return;
+    }
+  } catch (e) {
+    alert('تعذر الوصول إلى الكاميرا');
+    return;
+  }
+
+  nscan.active = true; nscan.slot = slot; nscan.onScan = onScan;
+  nscan.processing = false; nscan.lastCode = null; nscan.lastAt = 0;
+
+  if (options && options.hideBtn) {
+    const btn = document.getElementById(options.hideBtn);
+    if (btn) btn.style.display = 'none';
+    nscan.hideBtn = options.hideBtn;
+  }
+
+  slot.innerHTML = `
+    <div class="es-wrap es-native">
+      <div class="es-frame"></div>
+      <div class="es-hint">وجّه الباركود داخل الإطار</div>
+      <div class="es-controls">
+        <button type="button" class="es-btn" id="es-btn-close">✕</button>
+      </div>
+    </div>
+    <style>
+      .es-wrap { position: relative; width: 100%; height: 240px; background: #000; border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+      .es-native { background: transparent !important; }
+      .es-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 72%; height: 55%; border: 2px solid #00e676; border-radius: 8px; pointer-events: none; }
+      .es-hint { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+      .es-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+      .es-btn { width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; border: none; font-size: 14px; cursor: pointer; }
+    </style>
+  `;
+
+  slot.querySelector('#es-btn-close').addEventListener('click', closeNativeScanner);
+
+  // جعل الصفحة شفافة لعرض الكاميرا خلف شريحة المسح فقط
+  document.body.classList.add('native-scan');
+  if (!nscan.styleEl) {
+    const st = document.createElement('style');
+    st.textContent = `
+      html { background: transparent !important; }
+      body.native-scan { background: transparent !important; }
+      body.native-scan #app { background: transparent !important; position: relative; z-index: 1; }
+    `;
+    document.head.appendChild(st);
+    nscan.styleEl = st;
+  }
+
+  let el = slot;
+  while (el && el !== document.body) {
+    nscan.savedBgs.push([el, el.style.getPropertyValue('background'), el.style.getPropertyPriority('background')]);
+    el.style.setProperty('background', 'transparent', 'important');
+    el = el.parentElement;
+  }
+
+  const appEl = document.getElementById('app') || document.body;
+  const ar = appEl.getBoundingClientRect();
+  const sr = slot.getBoundingClientRect();
+  const mk = (top, left, w, h) => {
+    if (w <= 0 || h <= 0) return;
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;z-index:0;background:#fff;pointer-events:none;top:' + top + 'px;left:' + left + 'px;width:' + w + 'px;height:' + h + 'px;';
+    document.body.appendChild(d);
+    nscan.curtains.push(d);
+  };
+  mk(ar.top, ar.left, ar.width, sr.top - ar.top);
+  mk(sr.bottom, ar.left, ar.width, ar.bottom - sr.bottom);
+  mk(sr.top, ar.left, sr.left - ar.left, sr.height);
+  mk(sr.top, sr.right, ar.right - sr.right, sr.height);
+
+  try {
+    nscan.listener = await NATIVE_SCANNER.addListener('barcodeScanned', onNativeBarcode);
+    await NATIVE_SCANNER.startScan();
+  } catch (e) {
+    closeNativeScanner();
+    alert('تعذر تشغيل الماسح');
+    return;
+  }
+}
+
+async function onNativeBarcode(ev) {
+  if (!nscan.active || nscan.processing) return;
+  const bc = ev && ev.barcodes && ev.barcodes[0];
+  const code = bc && bc.rawValue;
+  if (!code) return;
+  const now = Date.now();
+  if (code === nscan.lastCode && now - nscan.lastAt < 2000) return;
+  nscan.lastCode = code; nscan.lastAt = now;
+  nscan.processing = true;
+  if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  if (typeof showInvoiceToast === 'function') showInvoiceToast('✓ ' + code);
+  try {
+    if (typeof nscan.onScan === 'function') await nscan.onScan(code);
+  } catch (e) {}
+  nscan.processing = false;
+}
+
+async function closeNativeScanner() {
+  if (!nscan.active) return;
+  nscan.active = false; nscan.processing = false;
+  try { if (nscan.listener) { await nscan.listener.remove(); nscan.listener = null; } } catch (e) {}
+  try { await NATIVE_SCANNER.stopScan(); } catch (e) {}
+  nscan.curtains.forEach(d => { try { d.remove(); } catch (e) {} });
+  nscan.curtains = [];
+  nscan.savedBgs.forEach(item => {
+    const el = item[0], v = item[1], p = item[2];
+    try {
+      if (v === '') el.style.removeProperty('background');
+      else el.style.setProperty('background', v, p);
+    } catch (e) {}
+  });
+  nscan.savedBgs = [];
+  document.body.classList.remove('native-scan');
+  if (nscan.styleEl) { nscan.styleEl.remove(); nscan.styleEl = null; }
+  if (nscan.slot) { nscan.slot.innerHTML = ''; nscan.slot = null; }
+  if (nscan.hideBtn) {
+    const btn = document.getElementById(nscan.hideBtn);
+    if (btn) btn.style.display = '';
+    nscan.hideBtn = null;
+  }
+  nscan.onScan = null; nscan.lastCode = null;
+}
+
 function isBarcodeSupported() {
   return ('BarcodeDetector' in window) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
 }
 
 async function openEmbeddedScanner(slotId, onScan, options) {
-  if (emb.active) return;
+  if (emb.active || nscan.active) return;
+  if (NATIVE_SCANNER) { openNativeScanner(slotId, onScan, options); return; }
+
   const slot = document.getElementById(slotId);
   if (!slot) return;
   if (!isBarcodeSupported()) { alert('المسح غير مدعوم'); return; }
@@ -167,6 +321,7 @@ function handleEmbeddedCode(code) {
 }
 
 function closeEmbeddedScanner() {
+  if (nscan.active) { closeNativeScanner(); return; }
   emb.running = false; emb.active = false; emb.processing = false;
   if (emb.stream) { emb.stream.getTracks().forEach(t => t.stop()); emb.stream = null; emb.track = null; }
   if (emb.slot) { emb.slot.innerHTML = ''; emb.slot = null; }
@@ -284,4 +439,4 @@ function rotateBmp(source, degrees) {
   return canvas;
 }
 
-window.addEventListener('hashchange', () => { if (emb.active) closeEmbeddedScanner(); });
+window.addEventListener('hashchange', () => { if (emb.active || nscan.active) closeEmbeddedScanner(); });
