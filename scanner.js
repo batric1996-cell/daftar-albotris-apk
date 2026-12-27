@@ -1,4 +1,4 @@
-// ماسح الباركود المدمج (V36) — ويب + Capacitor ML Kit (APK)
+// ماسح الباركود المدمج (V37) — ويب + Capacitor ML Kit (APK)
 
 let emb = {
   active: false, slot: null, stream: null, video: null, track: null,
@@ -22,7 +22,7 @@ const NATIVE_SCANNER = (function () {
 let nscan = {
   active: false, slot: null, onScan: null, listener: null,
   processing: false, lastCode: null, lastAt: 0, hideBtn: null,
-  savedBgs: [], curtains: [], styleEl: null
+  savedBgs: [], curtains: [], styleEl: null, usingSession: false
 };
 
 async function openNativeScanner(slotId, onScan, options) {
@@ -61,11 +61,10 @@ async function openNativeScanner(slotId, onScan, options) {
       </div>
     </div>
     <style>
-      .es-wrap { position: relative; width: 100%; height: 240px; background: #000; border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
-      .es-native { background: transparent !important; }
+      .es-wrap { position: relative; width: 100%; height: 240px; background: transparent; border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
       .es-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 72%; height: 55%; border: 2px solid #00e676; border-radius: 8px; pointer-events: none; }
       .es-hint { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
-      .es-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+      .es-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 5; }
       .es-btn { width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; border: none; font-size: 14px; cursor: pointer; }
     </style>
   `;
@@ -80,6 +79,7 @@ async function openNativeScanner(slotId, onScan, options) {
       html { background: transparent !important; }
       body.native-scan { background: transparent !important; }
       body.native-scan #app { background: transparent !important; position: relative; z-index: 1; }
+      body.native-scan .app-header, body.native-scan .bottom-nav { background: #0002f3 !important; }
     `;
     document.head.appendChild(st);
     nscan.styleEl = st;
@@ -109,7 +109,22 @@ async function openNativeScanner(slotId, onScan, options) {
 
   try {
     nscan.listener = await NATIVE_SCANNER.addListener('barcodeScanned', onNativeBarcode);
-    await NATIVE_SCANNER.startScan();
+    // محاولة startScanSession أولاً (ML Kit المدمج - أكثر موثوقية)
+    try {
+      await NATIVE_SCANNER.startScanSession({
+        formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39', 'CODE_93', 'ITF'],
+        lensFacing: 'BACK'
+      });
+      nscan.usingSession = true;
+    } catch (e1) {
+      // إذا فشل، ارجع لـ startScan (Google Code Scanner)
+      try {
+        await NATIVE_SCANNER.startScan();
+        nscan.usingSession = false;
+      } catch (e2) {
+        throw new Error('فشل تشغيل الماسح');
+      }
+    }
   } catch (e) {
     closeNativeScanner();
     alert('تعذر تشغيل الماسح');
@@ -123,7 +138,7 @@ async function onNativeBarcode(ev) {
   const code = bc && bc.rawValue;
   if (!code) return;
   const now = Date.now();
-  if (code === nscan.lastCode && now - nscan.lastAt < 2000) return;
+  if (code === nscan.lastCode && now - nscan.lastAt < 1500) return;
   nscan.lastCode = code; nscan.lastAt = now;
   nscan.processing = true;
   if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
@@ -138,7 +153,18 @@ async function closeNativeScanner() {
   if (!nscan.active) return;
   nscan.active = false; nscan.processing = false;
   try { if (nscan.listener) { await nscan.listener.remove(); nscan.listener = null; } } catch (e) {}
-  try { await NATIVE_SCANNER.stopScan(); } catch (e) {}
+  try {
+    if (nscan.usingSession) {
+      await NATIVE_SCANNER.stopScanSession();
+    } else {
+      await NATIVE_SCANNER.stopScan();
+    }
+  } catch (e) {
+    // حاول بالطريقة الأخرى
+    try { await NATIVE_SCANNER.stopScan(); } catch (e2) {}
+    try { await NATIVE_SCANNER.stopScanSession(); } catch (e3) {}
+  }
+  nscan.usingSession = false;
   nscan.curtains.forEach(d => { try { d.remove(); } catch (e) {} });
   nscan.curtains = [];
   nscan.savedBgs.forEach(item => {
