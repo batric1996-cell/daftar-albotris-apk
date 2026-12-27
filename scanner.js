@@ -1,5 +1,5 @@
-// ماسح الباركود المُصلح (V38) — ويب + Capacitor ML Kit (APK)
-// الهدف: مسح EAN-13 بضغطة واحدة، مستمر، الكاميرا في الأعلى والفاتورة ظاهرة تحتها
+// ماسح الباركود (V39) — ويب + Capacitor ML Kit (APK)
+// V38 (يعمل) + الكاميرا مثبتة أعلى الشاشة + قفل التمرير
 
 let emb = {
   active: false, slot: null, stream: null, video: null, track: null,
@@ -23,10 +23,13 @@ const NATIVE_SCANNER = (function () {
 let nscan = {
   active: false, slot: null, onScan: null, listener: null,
   processing: false, lastCode: null, lastAt: 0, hideBtn: null,
-  savedBgs: [], curtains: [], styleEl: null, scanActive: false
+  savedBgs: [], curtains: [], styleEl: null, scanActive: false,
+  torchOn: false,
+  originalSlotStyle: null, placeholder: null,
+  prevDocOverflow: '', prevBodyOverflow: ''
 };
 
-// فتح الماسح الأصلي — الكاميرا خلف WebView في منطقة الماسح فقط
+// فتح الماسح الأصلي — الكاميرا مثبتة أعلى الشاشة
 async function openNativeScanner(slotId, onScan, options) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
@@ -57,6 +60,18 @@ async function openNativeScanner(slotId, onScan, options) {
 
   nscan.active = true; nscan.slot = slot; nscan.onScan = onScan;
   nscan.processing = false; nscan.lastCode = null; nscan.lastAt = 0;
+  nscan.torchOn = false;
+
+  // حفظ نمط العنصر الأصلي
+  nscan.originalSlotStyle = {
+    position: slot.style.position,
+    top: slot.style.top,
+    left: slot.style.left,
+    right: slot.style.right,
+    height: slot.style.height,
+    zIndex: slot.style.zIndex,
+    background: slot.style.background
+  };
 
   if (options && options.hideBtn) {
     const btn = document.getElementById(options.hideBtn);
@@ -64,7 +79,7 @@ async function openNativeScanner(slotId, onScan, options) {
     nscan.hideBtn = options.hideBtn;
   }
 
-  // بناء واجهة الماسح — إطار فقط، الكاميرا تظهر خلفه
+  // بناء واجهة الماسح
   slot.innerHTML = `
     <div class="es-wrap es-native">
       <div class="es-frame"></div>
@@ -75,7 +90,7 @@ async function openNativeScanner(slotId, onScan, options) {
       </div>
     </div>
     <style>
-      .es-wrap { position: relative; width: 100%; height: 240px; background: transparent; border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+      .es-wrap { position: relative; width: 100%; height: 240px; background: transparent; border-radius: 0; overflow: hidden; margin-bottom: 0; }
       .es-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 72%; height: 55%; border: 3px solid #00e676; border-radius: 8px; pointer-events: none; box-shadow: 0 0 0 2000px rgba(0,0,0,0.35); }
       .es-hint { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
       .es-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 5; }
@@ -87,18 +102,50 @@ async function openNativeScanner(slotId, onScan, options) {
 
   // زر الفلاش
   const torchBtn = slot.querySelector('#es-btn-torch');
-  let torchOn = false;
   if (torchBtn) {
     torchBtn.addEventListener('click', async () => {
       try {
-        if (torchOn) { await NATIVE_SCANNER.disableTorch(); torchBtn.textContent = '🔦'; }
-        else { await NATIVE_SCANNER.enableTorch(); torchBtn.textContent = '💡'; }
-        torchOn = !torchOn;
+        if (nscan.torchOn) {
+          await NATIVE_SCANNER.disableTorch();
+          torchBtn.textContent = '🔦';
+          nscan.torchOn = false;
+        } else {
+          await NATIVE_SCANNER.enableTorch();
+          torchBtn.textContent = '💡';
+          nscan.torchOn = true;
+        }
       } catch (e) {}
     });
   }
 
-  // إخفاء خلفية WebView لإظهار الكاميرا خلف منطقة الماسح فقط
+  // ===== تثبيت الكاميرا أعلى الشاشة (تحت الترويسة) =====
+  const headerEl = document.querySelector('.app-header');
+  const headerH = headerEl ? headerEl.offsetHeight : 56;
+
+  slot.style.position = 'fixed';
+  slot.style.top = headerH + 'px';
+  slot.style.left = '0';
+  slot.style.right = '0';
+  slot.style.height = '240px';
+  slot.style.zIndex = '50';
+  slot.style.background = 'transparent';
+
+  // placeholder للحفاظ على تخطيط الفاتورة
+  const placeholder = document.createElement('div');
+  placeholder.style.height = '240px';
+  placeholder.style.width = '100%';
+  placeholder.style.background = 'transparent';
+  slot.parentNode.insertBefore(placeholder, slot.nextSibling);
+  nscan.placeholder = placeholder;
+
+  // ===== قفل التمرير =====
+  nscan.prevDocOverflow = document.documentElement.style.overflow;
+  nscan.prevBodyOverflow = document.body.style.overflow;
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+  try { window.scrollTo(0, 0); } catch (e) {}
+
+  // إخفاء خلفية WebView
   document.body.classList.add('native-scan');
   if (!nscan.styleEl) {
     const st = document.createElement('style');
@@ -125,9 +172,9 @@ async function openNativeScanner(slotId, onScan, options) {
     el = el.parentElement;
   }
 
-  // ستائر بيضاء لإخفاء كل شيء ما عدا منطقة الماسح
-  const appEl = document.getElementById('app') || document.body;
-  const ar = appEl.getBoundingClientRect();
+  // ===== ستائر بيضاء من الـviewport (لا من #app) =====
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
   const sr = slot.getBoundingClientRect();
   const mk = (top, left, w, h) => {
     if (w <= 0 || h <= 0) return;
@@ -136,10 +183,10 @@ async function openNativeScanner(slotId, onScan, options) {
     document.body.appendChild(d);
     nscan.curtains.push(d);
   };
-  mk(ar.top, ar.left, ar.width, sr.top - ar.top);
-  mk(sr.bottom, ar.left, ar.width, ar.bottom - sr.bottom);
-  mk(sr.top, ar.left, sr.left - ar.left, sr.height);
-  mk(sr.top, sr.right, ar.right - sr.right, sr.height);
+  mk(0, 0, vw, sr.top);                          // فوق الكاميرا (الترويسة)
+  mk(sr.bottom, 0, vw, vh - sr.bottom);          // تحت الكاميرا (الفـاتورة)
+  mk(sr.top, 0, sr.left, sr.height);             // يسار
+  mk(sr.top, sr.right, vw - sr.right, sr.height); // يمين
 
   // إضافة مستمع الباركود
   try {
@@ -150,7 +197,7 @@ async function openNativeScanner(slotId, onScan, options) {
     return;
   }
 
-  // بدء المسح — الكاميرا تظهر خلف WebView
+  // بدء المسح
   try {
     await NATIVE_SCANNER.startScan({
       formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39', 'CODE_93', 'ITF'],
@@ -163,7 +210,7 @@ async function openNativeScanner(slotId, onScan, options) {
   }
 }
 
-// معالجة الباركود الممسوح — مستمر، لا يتوقف
+// معالجة الباركود الممسوح — مستمر
 async function onNativeBarcode(ev) {
   if (!nscan.active || nscan.processing) return;
   const bc = ev && ev.barcodes && ev.barcodes[0];
@@ -186,6 +233,12 @@ async function closeNativeScanner() {
   if (!nscan.active) return;
   nscan.active = false; nscan.processing = false;
 
+  // إطفاء الفلاش إذا كان مشتغلاً
+  if (nscan.torchOn) {
+    try { await NATIVE_SCANNER.disableTorch(); } catch (e) {}
+    nscan.torchOn = false;
+  }
+
   try { if (nscan.listener) { await nscan.listener.remove(); nscan.listener = null; } } catch (e) {}
 
   if (nscan.scanActive) {
@@ -193,8 +246,11 @@ async function closeNativeScanner() {
     nscan.scanActive = false;
   }
 
+  // إزالة الستائر
   nscan.curtains.forEach(d => { try { d.remove(); } catch (e) {} });
   nscan.curtains = [];
+
+  // استعادة خلفيات العناصر
   nscan.savedBgs.forEach(item => {
     const el = item[0], v = item[1], p = item[2];
     try {
@@ -203,8 +259,32 @@ async function closeNativeScanner() {
     } catch (e) {}
   });
   nscan.savedBgs = [];
+
   document.body.classList.remove('native-scan');
   if (nscan.styleEl) { nscan.styleEl.remove(); nscan.styleEl = null; }
+
+  // استعادة نمط العنصر الأصلي
+  if (nscan.slot && nscan.originalSlotStyle) {
+    const s = nscan.slot.style;
+    const o = nscan.originalSlotStyle;
+    s.position = o.position || '';
+    s.top = o.top || '';
+    s.left = o.left || '';
+    s.right = o.right || '';
+    s.height = o.height || '';
+    s.zIndex = o.zIndex || '';
+    s.background = o.background || '';
+  }
+
+  // إزالة الـplaceholder
+  if (nscan.placeholder) { try { nscan.placeholder.remove(); } catch (e) {} nscan.placeholder = null; }
+
+  // فتح التمرير
+  document.documentElement.style.overflow = nscan.prevDocOverflow || '';
+  document.body.style.overflow = nscan.prevBodyOverflow || '';
+  nscan.prevDocOverflow = ''; nscan.prevBodyOverflow = '';
+  nscan.originalSlotStyle = null;
+
   if (nscan.slot) { nscan.slot.innerHTML = ''; nscan.slot = null; }
   if (nscan.hideBtn) {
     const btn = document.getElementById(nscan.hideBtn);
@@ -304,7 +384,7 @@ async function openEmbeddedScanner(slotId, onScan, options) {
   }
 }
 
-// حلقة الكشف عن الباركود — مستمرة
+// حلقة الكشف — مستمرة
 function detectLoop() {
   if (!emb.running) return;
   const video = emb.video;
@@ -358,7 +438,6 @@ function drawRotated(ctx, canvas, video, sx, sy, sw, sh, rot) {
   }
 }
 
-// معالجة الباركود المكتشف — تأكيد مزدوج + تحقق من الرقم الاحتياطي
 function handleEmbeddedCode(code) {
   const now = Date.now();
   if (code === emb.lastCode) return;
@@ -378,7 +457,6 @@ function handleEmbeddedCode(code) {
     .catch(() => { emb.processing = false; });
 }
 
-// إغلاق الماسح المدمج
 function closeEmbeddedScanner() {
   if (nscan.active) { closeNativeScanner(); return; }
   emb.running = false; emb.active = false; emb.processing = false;
@@ -389,7 +467,6 @@ function closeEmbeddedScanner() {
   emb.pendingCode = null; emb.pendingCount = 0; emb.onScan = null;
 }
 
-// لوحة ضبط التركيز اليدوي
 function toggleFocusPanel() {
   const slot = emb.slot;
   if (!slot) return;
@@ -432,7 +509,6 @@ function toggleFocusPanel() {
   });
 }
 
-// بديل: التقاط صورة وقراءة الباركود منها
 function useNativeFallback() {
   const onScan = emb.onScan;
   closeEmbeddedScanner();
@@ -453,7 +529,6 @@ function useNativeFallback() {
   input.click();
 }
 
-// التحقق من الرقم الاحتياطي (Check Digit) لـ EAN-13/UPC-A/EAN-8
 function isValidCheckDigit(code) {
   if (!/^\d+$/.test(code)) return true;
   const len = code.length;
@@ -463,7 +538,6 @@ function isValidCheckDigit(code) {
   return true;
 }
 
-// قراءة الباركود من ملف صورة
 async function readBarcodeFromFile(file) {
   try {
     const bitmap = await createImageBitmap(file);
@@ -502,5 +576,4 @@ function rotateBmp(source, degrees) {
   return canvas;
 }
 
-// إغلاق الماسح عند تغيير الصفحة
 window.addEventListener('hashchange', () => { if (emb.active || nscan.active) closeEmbeddedScanner(); });
