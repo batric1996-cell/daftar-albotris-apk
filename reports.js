@@ -862,7 +862,7 @@ async function shareReportPDF(filename, elementId, btnId) {
     if (FS && SH) {
       try {
         const result = await FS.writeFile({
-          path: 'share_' + Date.now() + '.pdf',
+          path: fullName,
           data: await blobToBase64(blob),
           directory: 'CACHE',
           recursive: true
