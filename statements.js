@@ -81,19 +81,6 @@ function calcCustomerStatement(customerId, fromDate, toDate, invoices, items, pa
   };
 }
 
-function normalizeWhatsAppNumber(raw) {
-  const digits = (raw || '').replace(/[^\d]/g, '');
-  if (!digits) return { valid: false, error: 'الرجاء إدخال رقم المستلم' };
-  if (digits.length === 9 && digits.startsWith('7')) return { valid: true, normalized: '967' + digits };
-  if (digits.length === 9 && digits.startsWith('5')) return { valid: true, normalized: '966' + digits };
-  if (digits.length === 10 && digits.startsWith('07')) return { valid: true, normalized: '967' + digits.substring(1) };
-  if (digits.length === 10 && digits.startsWith('05')) return { valid: true, normalized: '966' + digits.substring(1) };
-  if (digits.startsWith('0')) return { valid: false, error: 'رقم أرضي — يجب أن يبدأ بـ 7 (يمن) أو 5 (سعودي)' };
-  if (digits.length >= 11 && digits.length <= 15) return { valid: true, normalized: digits };
-  if (digits.length < 9) return { valid: false, error: 'الرقم قصير جداً' };
-  return { valid: false, error: 'رقم غير صحيح' };
-}
-
 function resolveStatementDates(period, month, year, from, to) {
   if (period === 'full') {
     return { fromDate: '0000-01-01', toDate: '9999-12-31', label: 'كل التاريخ', ok: true };
@@ -162,9 +149,8 @@ function renderCustomerStatementScreen(app, query) {
     dbGetAll('invoices'),
     dbGetAll('invoice_items'),
     dbGetAll('payments'),
-    getSetting('last_statement_customer', ''),
-    getSetting('whatsapp_number', '')
-  ]).then(([customers, invoices, items, payments, lastCustId, ownerPhone]) => {
+    getSetting('last_statement_customer', '')
+  ]).then(([customers, invoices, items, payments, lastCustId]) => {
     if (customers.length === 0) {
       app.innerHTML = `
         <div class="page">
@@ -206,7 +192,6 @@ function renderCustomerStatementScreen(app, query) {
 
     const time12 = formatTime12(new Date());
     const dateDisplay = formatDateDisplay(getTodayISO());
-    const customerPhone = customer.phone || ownerPhone || '';
 
     let transactionsHtml = '';
     if (!periodError) {
@@ -393,34 +378,6 @@ function renderCustomerStatementScreen(app, query) {
           </div>
         </div>
       </div>
-
-      <div class="send-modal" id="stmt-modal">
-        <div class="sm-card">
-          <div class="sm-header">
-            <div class="sm-title">إرسال كشف الحساب</div>
-            <button class="sm-close" id="stmt-close">×</button>
-          </div>
-          <div class="sm-body">
-            <div class="sm-customer-box">
-              <div class="sm-customer-name">${escapeHtml(customer.name)}</div>
-              <div class="sm-customer-period">${escapeHtml(periodLabel)}</div>
-            </div>
-            <label class="sm-field-label">رقم المستلم (واتساب)</label>
-            <input type="tel" class="sm-input" id="stmt-phone-input" placeholder="967733111333" autocomplete="off" value="${escapeHtml(customerPhone)}">
-            <div class="sm-hint">افتراضياً رقم الزبون. يمكنك تغييره لإرسال نسخة لرقم آخر.</div>
-            <div class="sm-preview">
-              <div class="sm-preview-label">سيُرسل إلى:</div>
-              <div class="sm-preview-value" id="stmt-preview-name">—</div>
-              <span class="sm-preview-num" id="stmt-preview-num"></span>
-            </div>
-            <div class="sm-error" id="stmt-error"></div>
-            <div class="sm-actions">
-              <button class="sm-btn sm-btn-send" id="stmt-btn-confirm"><span>📤</span> إرسال عبر واتساب (PDF مرفق)</button>
-              <button class="sm-btn sm-btn-cancel" id="stmt-btn-cancel">إلغاء</button>
-            </div>
-          </div>
-        </div>
-      </div>
     `;
 
     document.getElementById('stmt-customer').addEventListener('change', (e) => {
@@ -458,106 +415,21 @@ function renderCustomerStatementScreen(app, query) {
     const cleanTime = time12.replace(':', '-');
     const filename = 'بقالة البوتريس - كشف حساب - ' + customer.name + ' - ' + periodLabel + ' - ' + cleanTime;
 
+    // 📄 PDF → حفظ في التنزيلات
     document.getElementById('stmt-btn-save').addEventListener('click', () => {
-      if (typeof printReportPDF === 'function') {
-        printReportPDF(filename);
-      } else if (typeof generateReportPDF === 'function') {
-        generateReportPDF('statement-report').then(pdf => pdf.save(filename + '.pdf'));
+      if (typeof saveReportPDF === 'function') {
+        saveReportPDF(filename, 'statement-report');
       } else {
         alert('دالة PDF غير متوفرة');
       }
     });
 
-    const modal = document.getElementById('stmt-modal');
-    const phoneInput = document.getElementById('stmt-phone-input');
-    const previewName = document.getElementById('stmt-preview-name');
-    const previewNum = document.getElementById('stmt-preview-num');
-    const errorEl = document.getElementById('stmt-error');
-    const btnConfirm = document.getElementById('stmt-btn-confirm');
-    const btnCancel = document.getElementById('stmt-btn-cancel');
-    const btnClose = document.getElementById('stmt-close');
-
-    let currentNormalized = '';
-
-    function validatePhone() {
-      const raw = phoneInput.value.trim();
-      const res = normalizeWhatsAppNumber(raw);
-      errorEl.style.display = 'none';
-      if (!res.valid) {
-        errorEl.textContent = res.error;
-        errorEl.style.display = 'block';
-        btnConfirm.disabled = true;
-        previewName.textContent = '—';
-        previewNum.textContent = '';
-        currentNormalized = '';
-        return;
-      }
-      const entered = raw.replace(/[^\d]/g, '');
-      const original = (customer.phone || '').replace(/[^\d]/g, '');
-      previewName.textContent = (entered && original && entered === original)
-        ? customer.name
-        : 'رقم آخر (المستلم المخصص)';
-      previewNum.textContent = res.normalized;
-      currentNormalized = res.normalized;
-      btnConfirm.disabled = false;
-    }
-
-    phoneInput.addEventListener('input', validatePhone);
-
-    document.getElementById('stmt-btn-send').addEventListener('click', () => {
-      modal.classList.add('show');
-      validatePhone();
-      setTimeout(() => phoneInput.focus(), 200);
-    });
-
-    const closeModal = () => modal.classList.remove('show');
-    btnCancel.addEventListener('click', closeModal);
-    btnClose.addEventListener('click', closeModal);
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-
-    btnConfirm.addEventListener('click', async () => {
-      if (!currentNormalized) return;
-      const oldHTML = btnConfirm.innerHTML;
-      btnConfirm.disabled = true;
-      btnConfirm.innerHTML = '<span>⏳</span> جاري التحضير...';
-      try {
-        let blob = null;
-        try {
-          if (typeof generateReportPDF === 'function') {
-            const pdf = await generateReportPDF('statement-report');
-            blob = pdf.output('blob');
-          }
-        } catch (e) { console.warn('PDF error', e); }
-
-        const waUrl = 'https://wa.me/' + currentNormalized + '?text=' + encodeURIComponent(
-          'كشف حساب — بقالة البوتريس\n' + customer.name + '\n' + periodLabel + '\nصدر في: ' + dateDisplay + ' — ' + time12
-        );
-
-        if (blob && navigator.canShare) {
-          const file = new File([blob], filename + '.pdf', { type: 'application/pdf' });
-          if (navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({
-                files: [file],
-                title: filename,
-                text: 'كشف حساب — بقالة البوتريس'
-              });
-              closeModal();
-              return;
-            } catch (shareErr) {
-              if (shareErr && shareErr.name === 'AbortError') { closeModal(); return; }
-            }
-          }
-        }
-
-        window.open(waUrl, '_blank');
-        closeModal();
-      } catch (err) {
-        console.error('خطأ', err);
-        alert('حدث خطأ. حاول مرة أخرى.');
-      } finally {
-        btnConfirm.innerHTML = oldHTML;
-        btnConfirm.disabled = false;
+    // 📤 واتساب → فتح قائمة المشاركة (Capacitor Share)
+    document.getElementById('stmt-btn-send').addEventListener('click', async () => {
+      if (typeof shareReportPDF === 'function') {
+        await shareReportPDF(filename, 'statement-report', 'stmt-btn-send');
+      } else {
+        alert('دالة المشاركة غير متوفرة');
       }
     });
 
