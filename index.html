@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="theme-color" content="#0002f3">
+  <title>بقالة البوتريس</title>
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="report.css">
+  <style>
+    /* شعار إنجليزي بدون مستطيل — أبيض ناصع على خلفية الترويسة الزرقاء */
+    .header-logo {
+      background: transparent !important;
+      color: #ffffff !important;
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      width: auto !important;
+      height: auto !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      font-family: inherit !important;
+      font-size: 14px !important;
+      line-height: 1 !important;
+      letter-spacing: 0.3px !important;
+      white-space: nowrap !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="header-title">بقالة البوتريس</div>
+    <div class="header-logo">Al-Botris Grocery</div>
+  </header>
+
+  <main id="app" class="app-main"></main>
+
+  <nav class="bottom-nav">
+    <a href="#/" class="nav-item" data-route="#/">الرئيسية</a>
+    <a href="#/customers" class="nav-item" data-route="#/customers">الزبائن</a>
+    <a href="#/invoice/new" class="nav-item" data-route="#/invoice/new">مشتريات</a>
+    <a href="#/payment/new" class="nav-item" data-route="#/payment/new">تسديد</a>
+    <a href="#/reports" class="nav-item" data-route="#/reports">تقارير</a>
+  </nav>
+
+  <script src="db.js"></script>
+  <script src="calc.js"></script>
+  <script src="scanner.js"></script>
+  <script src="products.js"></script>
+  <script src="customers.js"></script>
+  <script src="invoices.js"></script>
+  <script src="payments.js"></script>
+  <script src="reports.js"></script>
+  <script src="statements.js"></script>
+  <script src="settings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

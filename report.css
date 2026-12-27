@@ -1,0 +1,684 @@
+/* ============================================
+   بقالة البوتريس — تقارير احترافية
+   ============================================ */
+
+.r-page {
+  background: #fff;
+  border: 1px solid #dbe4ff;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0, 2, 243, 0.10);
+  font-size: 15px;
+  line-height: 1.5;
+  color: #0a0a3d;
+}
+
+/* الهيدر */
+.r-header {
+  background: linear-gradient(135deg, #0002f3 0%, #0001b8 100%);
+  color: #fff;
+  padding: 14px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.r-header-right { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.r-logo {
+  width: 44px; height: 44px;
+  background: #fff; color: #0002f3;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 800;
+  flex-shrink: 0;
+}
+.r-brand { font-size: 17px; font-weight: 800; white-space: nowrap; }
+.r-tagline { font-size: 10px; opacity: 0.9; white-space: nowrap; }
+.r-header-left { text-align: left; flex-shrink: 0; }
+.r-title { font-size: 13px; font-weight: 800; white-space: nowrap; }
+.r-title-date { font-size: 11px; opacity: 0.95; white-space: nowrap; }
+
+/* صناديق علوية متساوية */
+.r-stats-equal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px;
+}
+.r-stats-three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  padding: 10px;
+}
+.r-stat {
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+  min-width: 0;
+  color: #fff;
+}
+.r-stat-red { background: #dc2626; }
+.r-stat-green { background: #16a34a; }
+.r-stat-blue { background: #0002f3; }
+.r-stat-label { font-size: 11px; font-weight: 800; opacity: 0.95; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-stat-value { font-size: 20px; font-weight: 800; line-height: 1.1; }
+.r-stats-three .r-stat-value { font-size: 16px; }
+.r-stat-unit { font-size: 10px; opacity: 0.9; margin-top: 2px; }
+
+/* عنوان قسم */
+.r-section-title {
+  background: #eef2ff;
+  color: #0a0a3d;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  border-top: 1px solid #e0e7ff;
+  border-bottom: 1px solid #e0e7ff;
+}
+
+/* بطاقة الزبون + الألوان العشرة */
+.r-customer {
+  --cc: #0002f3;
+  --cs: #e8eaff;
+  margin: 8px 10px;
+  background: #fff;
+  border: 1px solid #e0e7ff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+}
+.r-color-1  { --cc: #0002f3; --cs: #e8eaff; }
+.r-color-2  { --cc: #ea580c; --cs: #fff1e6; }
+.r-color-3  { --cc: #be185d; --cs: #fde8f1; }
+.r-color-4  { --cc: #7c3aed; --cs: #f0e8ff; }
+.r-color-5  { --cc: #b45309; --cs: #fef3c7; }
+.r-color-6  { --cc: #0891b2; --cs: #e0f7fb; }
+.r-color-7  { --cc: #831843; --cs: #fce7f3; }
+.r-color-8  { --cc: #4c1d95; --cs: #ede9fe; }
+.r-color-9  { --cc: #0e7490; --cs: #cffafe; }
+.r-color-10 { --cc: #166534; --cs: #dcfce7; }
+
+.r-customer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--cs);
+  border-bottom: 2px solid var(--cc);
+  border-right: 5px solid var(--cc);
+  gap: 8px;
+}
+.r-customer-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.r-customer-num {
+  width: 34px; height: 34px;
+  background: var(--cc);
+  color: #fff;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 800;
+  flex-shrink: 0;
+}
+.r-customer-name { font-size: 16px; font-weight: 800; color: #0a0a3d; line-height: 1.2; }
+.r-customer-phone { font-size: 11px; color: #64748b; font-weight: 700; }
+.r-customer-balance {
+  background: var(--cc);
+  color: #fff;
+  border-radius: 10px;
+  padding: 5px 10px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.r-balance-label { font-size: 9px; font-weight: 800; opacity: 0.95; }
+.r-balance-value { font-size: 17px; font-weight: 800; line-height: 1.1; }
+
+/* الحركات داخل البطاقة */
+.r-trans {
+  padding: 8px 12px;
+  border-bottom: 1px dashed #dbe4ff;
+}
+.r-trans:last-child { border-bottom: none; }
+.r-trans-payment { background: #f0fdf4; border-right: 3px solid #16a34a; }
+.r-trans-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+.r-time { font-size: 11px; color: #64748b; font-weight: 700; }
+.r-badge { padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 800; color: #fff; }
+.r-badge-invoice { background: var(--cc); }
+.r-badge-payment { background: #16a34a; }
+.r-amount { margin-right: auto; font-size: 16px; font-weight: 800; color: #dc2626; }
+.r-amount-payment { color: #16a34a; }
+
+.r-items {
+  background: #fafbff;
+  border: 1px solid #e6ecff;
+  border-radius: 8px;
+  padding: 2px 8px;
+  margin-top: 4px;
+}
+.r-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #eef2ff;
+}
+.r-item:last-child { border-bottom: none; }
+.r-item span:first-child { font-size: 13px; font-weight: 700; color: #1e293b; flex: 0 1 auto; }
+.r-item span:last-child { font-size: 13px; font-weight: 800; color: #dc2626; flex: 0 0 auto; white-space: nowrap; }
+.r-note { background: #fff7ed; color: #9a3412; padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-top: 4px; }
+
+/* ذيل بطاقة اليومي */
+.r-customer-foot {
+  background: #f8faff;
+  border-top: 1px solid #e0e7ff;
+  padding: 6px 12px;
+}
+.r-foot-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 3px 0;
+  color: #334155;
+  font-weight: 700;
+}
+.r-foot-red span:last-child { color: #dc2626; font-weight: 800; }
+.r-foot-green span:last-child { color: #16a34a; font-weight: 800; }
+
+/* بطاقة الشهرية المضغوطة */
+.r-month-card .r-customer-head { padding: 8px 10px; }
+.r-month-rows {
+  padding: 6px 12px 8px;
+}
+.r-mrow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #eef2ff;
+  font-weight: 700;
+  color: #334155;
+}
+.r-mrow:last-child { border-bottom: none; }
+.r-mrow-red span:last-child { color: #dc2626; font-weight: 800; font-size: 14px; }
+.r-mrow-green span:last-child { color: #16a34a; font-weight: 800; font-size: 14px; }
+
+/* صندوق التحقق أسفل التقرير */
+.r-check-box {
+  margin: 10px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.r-check-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 3px 0;
+  color: #334155;
+  font-weight: 700;
+}
+.r-check-row b { color: #0002f3; font-weight: 800; }
+
+.r-month-counts {
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  padding: 8px 12px 12px;
+  font-weight: 700;
+}
+
+.r-empty {
+  padding: 26px 16px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* أزرار الأعلى وشريط التاريخ */
+.report-top-bar {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 44px;
+  gap: 8px;
+}
+.rab-back {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #0002f3;
+  font-size: 18px;
+  font-weight: 800;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e6e6ff;
+  text-decoration: none;
+}
+.rab-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.rab-btn {
+  padding: 8px 14px;
+  border: 1px solid #0002f3;
+  background: #fff;
+  color: #0002f3;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rab-btn.rab-primary { background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; border-color: #16a34a; }
+.rab-btn:disabled { opacity: 0.6; }
+.rab-select { padding: 7px 10px; border: 1px solid #c7d2fe; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 800; color: #0002f3; background: #fff; }
+
+.r-date-picker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #dbe4ff;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.r-date-picker-bar label { font-size: 13px; font-weight: 800; color: #64748b; }
+.r-date-picker-bar input[type="date"] {
+  padding: 6px 10px;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0002f3;
+  background: #f8faff;
+}
+
+.sent-badge {
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  color: #16a34a;
+  text-align: center;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  border: 2px solid #86efac;
+}
+
+/* الطباعة */
+@media print {
+  .app-header, .bottom-nav, .screen-header,
+  .report-top-bar, .r-date-picker-bar, .sent-badge {
+    display: none !important;
+  }
+  body { background: #fff !important; }
+  .app-main { padding: 0 !important; padding-bottom: 0 !important; }
+  .page { gap: 0 !important; }
+  .r-page { border: none !important; border-radius: 0 !important; box-shadow: none !important; }
+  .r-customer { break-inside: avoid; page-break-inside: avoid; }
+  .r-header, .r-stat-red, .r-stat-green, .r-stat-blue,
+  .r-badge-invoice, .r-badge-payment, .r-customer-num,
+  .r-customer-balance, .r-customer-head, .r-trans-payment,
+  .r-customer, .r-color-1, .r-color-2, .r-color-3, .r-color-4, .r-color-5,
+  .r-color-6, .r-color-7, .r-color-8, .r-color-9, .r-color-10 {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  @page { margin: 8mm; }
+}
+
+/* ============================================
+   كشف حساب الزبون — statement
+   ============================================ */
+
+.statement-controls {
+  background: #fff;
+  border: 1px solid #dbe4ff;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ctrl-block { display: flex; flex-direction: column; gap: 4px; }
+.ctrl-label { font-size: 13px; font-weight: 800; color: #000000; }
+.ctrl-select {
+  padding: 10px 12px;
+  border: 1px solid #c7d2fe;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0002f3;
+  background: #f8faff;
+  cursor: pointer;
+}
+.ctrl-month { display: flex; gap: 6px; }
+.ctrl-range { display: block; }
+.ctrl-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ctrl-row:last-child { margin-bottom: 0; }
+.ctrl-row label { font-size: 13px; font-weight: 800; color: #000000; min-width: 32px; }
+.ctrl-select-small {
+  flex: 1;
+  padding: 8px 6px;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: #000000;
+  background: #f8faff;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* الفترة في الهيدر — نص ديناميكي */
+.r-header .r-title-period {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  margin-top: 4px;
+  padding: 4px 11px;
+  background: rgba(255,255,255,0.25);
+  border-radius: 8px;
+  display: inline-block;
+  line-height: 1.35;
+  max-width: 170px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+/* بطاقة الزبون */
+.stmt-cust-card {
+  margin: 10px 12px 4px;
+  background: linear-gradient(135deg, #0002f3, #0001b8);
+  color: #fff;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 6px 16px rgba(0,2,243,0.25);
+  min-height: 72px;
+}
+.stmt-phone {
+  font-size: 16px; font-weight: 800;
+  direction: ltr; opacity: 0.97;
+  flex-shrink: 0; color: #fff;
+}
+.stmt-name {
+  flex: 1; text-align: center;
+  font-size: 25px; font-weight: 800;
+  line-height: 1.1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff;
+}
+.stmt-period-side {
+  font-size: 13.5px; font-weight: 800;
+  background: rgba(255,255,255,0.22);
+  padding: 6px 10px; border-radius: 8px;
+  text-align: center; line-height: 1.3;
+  flex-shrink: 0; max-width: 42%;
+  color: #fff;
+}
+
+/* 4 صناديق أفقية */
+.stmt-stats-stack {
+  padding: 6px 12px 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.stmt-stat-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 16px; border-radius: 11px; color: #fff;
+  gap: 8px; min-height: 50px;
+}
+.stmt-stat-row.prev { background: #475569; }
+.stmt-stat-row.debt { background: #dc2626; }
+.stmt-stat-row.paid { background: #16a34a; }
+.stmt-stat-row.final {
+  background: #0002f3;
+  box-shadow: 0 4px 12px rgba(0,2,243,0.3);
+}
+.stmt-stat-label {
+  font-size: 15.5px; font-weight: 800;
+  flex-shrink: 0; white-space: nowrap; color: #fff;
+}
+.stmt-stat-value {
+  flex: 1; text-align: center;
+  font-size: clamp(14px, 5.5vw, 27px);
+  font-weight: 800; line-height: 1;
+  letter-spacing: 0.5px; min-width: 0;
+  white-space: nowrap; color: #fff;
+}
+.stmt-stat-row.final .stmt-stat-value {
+  font-size: clamp(16px, 6vw, 30px);
+}
+.stmt-stat-unit {
+  font-size: 14.5px; font-weight: 800;
+  flex-shrink: 0; white-space: nowrap; color: #fff;
+}
+
+/* الحركات */
+.stmt-transactions { padding: 0 0 8px; }
+.stmt-day-block { margin: 9px 12px; }
+.stmt-day-chip {
+  display: inline-block;
+  background: #0002f3; color: #fff;
+  font-size: 13px; font-weight: 800;
+  padding: 4px 13px; border-radius: 20px;
+  margin-bottom: 7px;
+}
+.stmt-tx-card {
+  background: #fff;
+  border: 1px solid #dbe4ff;
+  border-radius: 11px;
+  padding: 10px 12px;
+  margin-bottom: 7px;
+  box-shadow: 0 1px 4px rgba(0,2,243,0.06);
+}
+.stmt-tx-card.payment {
+  border-right: 4px solid #16a34a;
+  background: #f6fef9;
+}
+.stmt-tx-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 7px;
+}
+.stmt-tx-head-right { display: flex; align-items: center; gap: 8px; }
+.stmt-tx-time { font-size: 13px; font-weight: 800; color: #000000; }
+.stmt-tx-badge {
+  padding: 3px 12px; border-radius: 20px;
+  font-size: 12px; font-weight: 800; color: #fff;
+}
+.stmt-tx-badge.invoice { background: #0002f3; }
+.stmt-tx-badge.payment { background: #16a34a; }
+.stmt-tx-amount { font-size: 19px; font-weight: 800; }
+.stmt-tx-amount.invoice { color: #dc2626; }
+.stmt-tx-amount.payment { color: #16a34a; }
+.stmt-tx-items {
+  background: #fafbff;
+  border: 1px solid #eef2ff;
+  border-radius: 8px;
+  padding: 3px 10px;
+}
+.stmt-tx-item {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid #eef2ff;
+  font-size: 15px;
+}
+.stmt-tx-item:last-child { border-bottom: none; }
+.stmt-tx-item-name {
+  flex: 0 1 auto; min-width: 0;
+  font-weight: 800; color: #000000;
+  line-height: 1.35; overflow-wrap: anywhere;
+}
+.stmt-tx-item-price {
+  flex: 0 0 auto; font-weight: 800;
+  color: #0002f3; white-space: nowrap;
+}
+.stmt-tx-note {
+  background: #fff7ed; color: #9a3412;
+  padding: 5px 10px; border-radius: 7px;
+  font-size: 13px; font-weight: 800; margin-top: 6px;
+}
+.stmt-tx-running {
+  margin-top: 8px; padding-top: 6px;
+  border-top: 1px dashed #c7d2fe;
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 13px; font-weight: 800;
+}
+.stmt-tx-running-lbl { color: #000000; }
+.stmt-tx-running-val { color: #0002f3; font-size: 16px; }
+.stmt-tx-running.after-payment .stmt-tx-running-val { color: #16a34a; }
+
+/* صندوق التحقق */
+.stmt-check-box {
+  margin: 11px 12px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 11px;
+  padding: 10px 13px;
+}
+.stmt-check-row {
+  display: flex; justify-content: space-between;
+  padding: 4px 0;
+  font-size: 14.5px; font-weight: 800; color: #000000;
+}
+.stmt-check-row b { color: #0002f3; font-weight: 800; font-size: 15px; }
+.stmt-check-row.total {
+  border-top: 2px solid #c7d2fe;
+  margin-top: 4px; padding-top: 8px;
+  font-size: 16px;
+}
+.stmt-check-row.total b { font-size: 18px; }
+
+/* تذييل */
+.stmt-footer {
+  text-align: center;
+  font-size: 12px; color: #000000; font-weight: 800;
+  padding: 8px 12px 4px; line-height: 1.5;
+}
+.stmt-issued {
+  font-size: 11.5px; opacity: 0.85; margin-top: 2px;
+}
+
+/* نافذة تأكيد الإرسال */
+.send-modal {
+  position: fixed; inset: 0;
+  background: rgba(10,10,61,0.78);
+  display: none; align-items: center; justify-content: center;
+  padding: 16px; z-index: 9999;
+  animation: fadeIn 0.2s;
+}
+.send-modal.show { display: flex; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.sm-card {
+  background: #fff; border-radius: 18px;
+  width: 100%; max-width: 420px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+  overflow: hidden;
+  animation: slideUp 0.25s ease-out;
+}
+@keyframes slideUp {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.sm-header {
+  background: linear-gradient(135deg,#0002f3,#0001b8);
+  color: #fff; padding: 14px 18px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.sm-title { font-size: 17px; font-weight: 800; }
+.sm-close {
+  background: rgba(255,255,255,0.22); color: #fff;
+  border: none; width: 34px; height: 34px;
+  border-radius: 50%; font-size: 20px; font-weight: 800;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-family: inherit;
+}
+.sm-body { padding: 16px 18px 18px; }
+.sm-customer-box {
+  text-align: center; margin-bottom: 14px;
+  padding-bottom: 12px; border-bottom: 1px dashed #dbe4ff;
+}
+.sm-customer-name { font-size: 22px; font-weight: 800; color: #000000; margin-bottom: 3px; }
+.sm-customer-period { font-size: 13px; font-weight: 800; color: #0002f3; }
+.sm-field-label {
+  font-size: 13.5px; font-weight: 800; color: #000000;
+  margin-bottom: 6px; display: block;
+}
+.sm-input {
+  width: 100%; padding: 13px 14px;
+  border: 2px solid #c7d2fe; border-radius: 11px;
+  font-family: inherit; font-size: 18px; font-weight: 800;
+  text-align: center; color: #0002f3; background: #f8faff;
+  letter-spacing: 1px; direction: ltr; outline: none;
+}
+.sm-input:focus { border-color: #0002f3; background: #fff; }
+.sm-hint {
+  font-size: 12px; font-weight: 800; color: #475569;
+  margin-top: 6px; line-height: 1.4;
+}
+.sm-preview {
+  background: #eef2ff; border: 1px solid #c7d2fe;
+  border-radius: 10px; padding: 10px 13px;
+  margin-top: 12px; text-align: center;
+}
+.sm-preview-label {
+  font-size: 12px; font-weight: 800; color: #475569;
+  margin-bottom: 3px;
+}
+.sm-preview-value { font-size: 15px; font-weight: 800; color: #0002f3; }
+.sm-preview-num {
+  display: block; font-size: 17px; font-weight: 800;
+  color: #000000; margin-top: 2px; direction: ltr;
+}
+.sm-error {
+  background: #fef2f2; border: 1px solid #fecaca;
+  color: #dc2626; padding: 9px 12px;
+  border-radius: 9px; font-size: 13.5px; font-weight: 800;
+  text-align: center; margin-top: 10px; display: none;
+}
+.sm-actions {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 14px;
+}
+.sm-btn {
+  width: 100%; display: flex; align-items: center; justify-content: center;
+  gap: 8px; border: none; border-radius: 12px;
+  padding: 13px 14px;
+  font-family: inherit; font-size: 15px; font-weight: 800;
+  cursor: pointer;
+}
+.sm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sm-btn-send {
+  background: linear-gradient(135deg,#25d366,#128c7e);
+  color: #fff; box-shadow: 0 4px 12px rgba(37,211,102,0.4);
+}
+.sm-btn-direct {
+  background: #fff; color: #0002f3;
+  border: 2px solid #0002f3;
+}
+.sm-btn-cancel {
+  background: transparent; color: #64748b;
+  font-size: 13.5px; padding: 8px;
+}
+
+/* الطباعة — كشف الحساب */
+@media print {
+  .statement-controls, .send-modal { display: none !important; }
+  .stmt-day-block, .stmt-tx-card { break-inside: avoid; page-break-inside: avoid; }
+  .stmt-cust-card, .stmt-stat-row, .stmt-stat-row.prev,
+  .stmt-stat-row.debt, .stmt-stat-row.paid, .stmt-stat-row.final,
+  .stmt-tx-badge, .stmt-tx-badge.invoice, .stmt-tx-badge.payment,
+  .stmt-day-chip, .stmt-tx-card.payment, .stmt-check-box {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
