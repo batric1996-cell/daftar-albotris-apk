@@ -91,6 +91,13 @@ function renderInvoiceFormContent(app, isEdit, invoice, customers, selectedCusto
         font-size: 16px !important; padding: 14px !important;
         margin-bottom: 8px; border-radius: var(--radius);
       }
+      /* أثناء المسح: قائمة الأصناف قابلة للتمرير + auto-scroll */
+      body.native-scan .invoice-items-list {
+        max-height: 320px !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scroll-behavior: smooth;
+      }
     </style>
 
     <div class="page">
@@ -209,6 +216,12 @@ function addOrIncrementInvoiceItem(name, price) {
 
   renderInvoiceItems();
   updateInvoiceTotal();
+
+  // auto-scroll أثناء المسح — ليظهر آخر صنف
+  if (document.body.classList.contains('native-scan')) {
+    const listEl = document.getElementById('invoice-items-list');
+    if (listEl) listEl.scrollTop = listEl.scrollHeight;
+  }
 }
 
 function showNewProductModal(barcode, onComplete) {
@@ -324,8 +337,8 @@ function renderInvoiceItems() {
     return `
       <div class="invoice-item-row" data-index="${idx}">
         <div class="invoice-item-header">
-          <span class="invoice-item-label">صنف ${idx + 1}</span>
-          <button type="button" class="btn-delete-item" data-index="${idx}">× حذف</button>
+          <span class="invoice-item-label">#${idx + 1}</span>
+          <button type="button" class="btn-delete-item" data-index="${idx}" title="حذف الصنف" style="background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;cursor:pointer;padding:0;font-family:inherit;min-width:0;">✕</button>
         </div>
         <input type="text" class="input-field item-name" list="sugg-list-${idx}" placeholder="اسم الصنف" value="${escapeHtml(item.item_name)}" data-index="${idx}" data-field="item_name" autocomplete="off">
         <datalist id="sugg-list-${idx}"></datalist>
