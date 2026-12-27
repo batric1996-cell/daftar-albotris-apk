@@ -1,15 +1,35 @@
-// ماسح الباركود (V39) — ويب + Capacitor ML Kit (APK)
-// V38 (يعمل) + الكاميرا مثبتة أعلى الشاشة + قفل التمرير
+// ماسح الباركود (V40) — ويب + Capacitor ML Kit (APK)
+// الكاميرا أعلى + الفاتورة تحتها + صوت + اهتزاز + كتم
 
+// ===== الصوت =====
+let beepCtx = null;
+function playBeep() {
+  try {
+    if (!beepCtx) beepCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (beepCtx.state === 'suspended') beepCtx.resume();
+    const osc = beepCtx.createOscillator();
+    const gain = beepCtx.createGain();
+    osc.frequency.value = 1200;
+    osc.type = 'sine';
+    gain.gain.value = 0.3;
+    osc.connect(gain);
+    gain.connect(beepCtx.destination);
+    osc.start();
+    osc.stop(beepCtx.currentTime + 0.08);
+  } catch (e) {}
+}
+
+// ===== الويب =====
 let emb = {
   active: false, slot: null, stream: null, video: null, track: null,
   detector: null, canvas: null, ctx: null, running: false, busy: false,
   processing: false, lastCode: null, pendingCode: null, pendingCount: 0,
   pendingAt: 0, onScan: null, hideBtn: null,
-  focusMin: null, focusMax: null, focusDistance: null
+  focusMin: null, focusMax: null, focusDistance: null,
+  muted: false, muteBtn: null
 };
 
-// ===== Capacitor ML Kit (داخل APK) =====
+// ===== Capacitor ML Kit =====
 const NATIVE_SCANNER = (function () {
   try {
     if (window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform()) {
@@ -23,18 +43,16 @@ const NATIVE_SCANNER = (function () {
 let nscan = {
   active: false, slot: null, onScan: null, listener: null,
   processing: false, lastCode: null, lastAt: 0, hideBtn: null,
-  savedBgs: [], curtains: [], styleEl: null, scanActive: false,
-  torchOn: false,
-  originalSlotStyle: null, placeholder: null,
-  prevDocOverflow: '', prevBodyOverflow: ''
+  styleEl: null, scanActive: false,
+  torchOn: false, muted: false, muteBtn: null,
+  spacer: null, originalSlotStyle: null
 };
 
-// فتح الماسح الأصلي — الكاميرا مثبتة أعلى الشاشة
+// ===== الماسح الأصلي (APK) =====
 async function openNativeScanner(slotId, onScan, options) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
 
-  // التحقق من دعم الماسح
   try {
     const supported = await NATIVE_SCANNER.isSupported();
     if (!supported || !supported.supported) {
@@ -43,12 +61,9 @@ async function openNativeScanner(slotId, onScan, options) {
     }
   } catch (e) {}
 
-  // طلب إذن الكاميرا
   try {
     let perm = await NATIVE_SCANNER.checkPermissions();
-    if (!perm || perm.camera !== 'granted') {
-      perm = await NATIVE_SCANNER.requestPermissions();
-    }
+    if (!perm || perm.camera !== 'granted') perm = await NATIVE_SCANNER.requestPermissions();
     if (!perm || perm.camera !== 'granted') {
       alert('يجب السماح باستخدام الكاميرا');
       return;
@@ -62,14 +77,10 @@ async function openNativeScanner(slotId, onScan, options) {
   nscan.processing = false; nscan.lastCode = null; nscan.lastAt = 0;
   nscan.torchOn = false;
 
-  // حفظ نمط العنصر الأصلي
   nscan.originalSlotStyle = {
-    position: slot.style.position,
-    top: slot.style.top,
-    left: slot.style.left,
-    right: slot.style.right,
-    height: slot.style.height,
-    zIndex: slot.style.zIndex,
+    position: slot.style.position, top: slot.style.top,
+    left: slot.style.left, right: slot.style.right,
+    height: slot.style.height, zIndex: slot.style.zIndex,
     background: slot.style.background
   };
 
@@ -79,14 +90,14 @@ async function openNativeScanner(slotId, onScan, options) {
     nscan.hideBtn = options.hideBtn;
   }
 
-  // بناء واجهة الماسح
   slot.innerHTML = `
     <div class="es-wrap es-native">
       <div class="es-frame"></div>
       <div class="es-hint">وجّه الباركود داخل الإطار</div>
       <div class="es-controls">
-        <button type="button" class="es-btn" id="es-btn-torch">🔦</button>
-        <button type="button" class="es-btn" id="es-btn-close">✕</button>
+        <button type="button" class="es-btn" id="es-btn-mute" title="كتم الصوت">🔊</button>
+        <button type="button" class="es-btn" id="es-btn-torch" title="الفلاش">🔦</button>
+        <button type="button" class="es-btn" id="es-btn-close" title="إغلاق">✕</button>
       </div>
     </div>
     <style>
@@ -99,6 +110,22 @@ async function openNativeScanner(slotId, onScan, options) {
   `;
 
   slot.querySelector('#es-btn-close').addEventListener('click', closeNativeScanner);
+
+  // زر الكتم
+  nscan.muteBtn = slot.querySelector('#es-btn-mute');
+  if (nscan.muteBtn) {
+    try {
+      getSetting('scanner_muted', '0').then(v => {
+        nscan.muted = v === '1';
+        if (nscan.muteBtn) nscan.muteBtn.textContent = nscan.muted ? '🔇' : '🔊';
+      }).catch(() => {});
+    } catch (e) {}
+    nscan.muteBtn.addEventListener('click', async () => {
+      nscan.muted = !nscan.muted;
+      nscan.muteBtn.textContent = nscan.muted ? '🔇' : '🔊';
+      try { await setSetting('scanner_muted', nscan.muted ? '1' : '0'); } catch (e) {}
+    });
+  }
 
   // زر الفلاش
   const torchBtn = slot.querySelector('#es-btn-torch');
@@ -118,7 +145,7 @@ async function openNativeScanner(slotId, onScan, options) {
     });
   }
 
-  // ===== تثبيت الكاميرا أعلى الشاشة (تحت الترويسة) =====
+  // تثبيت الكاميرا أعلى
   const headerEl = document.querySelector('.app-header');
   const headerH = headerEl ? headerEl.offsetHeight : 56;
 
@@ -130,22 +157,16 @@ async function openNativeScanner(slotId, onScan, options) {
   slot.style.zIndex = '50';
   slot.style.background = 'transparent';
 
-  // placeholder للحفاظ على تخطيط الفاتورة
-  const placeholder = document.createElement('div');
-  placeholder.style.height = '240px';
-  placeholder.style.width = '100%';
-  placeholder.style.background = 'transparent';
-  slot.parentNode.insertBefore(placeholder, slot.nextSibling);
-  nscan.placeholder = placeholder;
+  // spacer يدفع المحتوى تحت الكاميرا
+  const pageEl = slot.closest('.page') || document.querySelector('.page');
+  if (pageEl) {
+    const spacer = document.createElement('div');
+    spacer.style.cssText = 'height: 240px; width: 100%; background: transparent; pointer-events: none;';
+    if (pageEl.firstChild) pageEl.insertBefore(spacer, pageEl.firstChild);
+    else pageEl.appendChild(spacer);
+    nscan.spacer = spacer;
+  }
 
-  // ===== قفل التمرير =====
-  nscan.prevDocOverflow = document.documentElement.style.overflow;
-  nscan.prevBodyOverflow = document.body.style.overflow;
-  document.documentElement.style.overflow = 'hidden';
-  document.body.style.overflow = 'hidden';
-  try { window.scrollTo(0, 0); } catch (e) {}
-
-  // إخفاء خلفية WebView
   document.body.classList.add('native-scan');
   if (!nscan.styleEl) {
     const st = document.createElement('style');
@@ -153,42 +174,17 @@ async function openNativeScanner(slotId, onScan, options) {
       html { background: transparent !important; }
       body.native-scan { background: transparent !important; }
       body.native-scan #app { background: transparent !important; }
+      body.native-scan .page { background: transparent !important; }
       body.native-scan .app-header { background: #0002f3 !important; }
       body.native-scan .bottom-nav { background: #ffffff !important; }
       body.native-scan .form-card { background: #ffffff !important; }
       body.native-scan .invoice-items-list { background: #ffffff !important; }
       body.native-scan .screen-header { background: #ffffff !important; }
-      body.native-scan .page { background: #ffffff !important; }
     `;
     document.head.appendChild(st);
     nscan.styleEl = st;
   }
 
-  // جعل عناصر الصفحة شفافة فوق منطقة الماسح
-  let el = slot;
-  while (el && el !== document.body) {
-    nscan.savedBgs.push([el, el.style.getPropertyValue('background'), el.style.getPropertyPriority('background')]);
-    el.style.setProperty('background', 'transparent', 'important');
-    el = el.parentElement;
-  }
-
-  // ===== ستائر بيضاء من الـviewport (لا من #app) =====
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const sr = slot.getBoundingClientRect();
-  const mk = (top, left, w, h) => {
-    if (w <= 0 || h <= 0) return;
-    const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;z-index:0;background:#fff;pointer-events:none;top:' + top + 'px;left:' + left + 'px;width:' + w + 'px;height:' + h + 'px;';
-    document.body.appendChild(d);
-    nscan.curtains.push(d);
-  };
-  mk(0, 0, vw, sr.top);                          // فوق الكاميرا (الترويسة)
-  mk(sr.bottom, 0, vw, vh - sr.bottom);          // تحت الكاميرا (الفـاتورة)
-  mk(sr.top, 0, sr.left, sr.height);             // يسار
-  mk(sr.top, sr.right, vw - sr.right, sr.height); // يمين
-
-  // إضافة مستمع الباركود
   try {
     nscan.listener = await NATIVE_SCANNER.addListener('barcodesScanned', onNativeBarcode);
   } catch (e) {
@@ -197,7 +193,6 @@ async function openNativeScanner(slotId, onScan, options) {
     return;
   }
 
-  // بدء المسح
   try {
     await NATIVE_SCANNER.startScan({
       formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39', 'CODE_93', 'ITF'],
@@ -210,7 +205,6 @@ async function openNativeScanner(slotId, onScan, options) {
   }
 }
 
-// معالجة الباركود الممسوح — مستمر
 async function onNativeBarcode(ev) {
   if (!nscan.active || nscan.processing) return;
   const bc = ev && ev.barcodes && ev.barcodes[0];
@@ -220,7 +214,8 @@ async function onNativeBarcode(ev) {
   if (code === nscan.lastCode && now - nscan.lastAt < 1500) return;
   nscan.lastCode = code; nscan.lastAt = now;
   nscan.processing = true;
-  if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  if (!nscan.muted) playBeep();
+  if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
   if (typeof showInvoiceToast === 'function') showInvoiceToast('✓ ' + code);
   try {
     if (typeof nscan.onScan === 'function') await nscan.onScan(code);
@@ -228,62 +223,34 @@ async function onNativeBarcode(ev) {
   nscan.processing = false;
 }
 
-// إغلاق الماسح الأصلي وتنظيف كل شيء
 async function closeNativeScanner() {
   if (!nscan.active) return;
   nscan.active = false; nscan.processing = false;
 
-  // إطفاء الفلاش إذا كان مشتغلاً
+  // تنظيف فوري
+  if (nscan.spacer) { try { nscan.spacer.remove(); } catch (e) {} nscan.spacer = null; }
+  document.body.classList.remove('native-scan');
+  if (nscan.styleEl) { nscan.styleEl.remove(); nscan.styleEl = null; }
+
+  if (nscan.slot && nscan.originalSlotStyle) {
+    const s = nscan.slot.style, o = nscan.originalSlotStyle;
+    s.position = o.position || ''; s.top = o.top || '';
+    s.left = o.left || ''; s.right = o.right || '';
+    s.height = o.height || ''; s.zIndex = o.zIndex || '';
+    s.background = o.background || '';
+  }
+  nscan.originalSlotStyle = null;
+
+  // تنظيف غير متزامن
   if (nscan.torchOn) {
     try { await NATIVE_SCANNER.disableTorch(); } catch (e) {}
     nscan.torchOn = false;
   }
-
   try { if (nscan.listener) { await nscan.listener.remove(); nscan.listener = null; } } catch (e) {}
-
   if (nscan.scanActive) {
     try { await NATIVE_SCANNER.stopScan(); } catch (e) {}
     nscan.scanActive = false;
   }
-
-  // إزالة الستائر
-  nscan.curtains.forEach(d => { try { d.remove(); } catch (e) {} });
-  nscan.curtains = [];
-
-  // استعادة خلفيات العناصر
-  nscan.savedBgs.forEach(item => {
-    const el = item[0], v = item[1], p = item[2];
-    try {
-      if (v === '') el.style.removeProperty('background');
-      else el.style.setProperty('background', v, p);
-    } catch (e) {}
-  });
-  nscan.savedBgs = [];
-
-  document.body.classList.remove('native-scan');
-  if (nscan.styleEl) { nscan.styleEl.remove(); nscan.styleEl = null; }
-
-  // استعادة نمط العنصر الأصلي
-  if (nscan.slot && nscan.originalSlotStyle) {
-    const s = nscan.slot.style;
-    const o = nscan.originalSlotStyle;
-    s.position = o.position || '';
-    s.top = o.top || '';
-    s.left = o.left || '';
-    s.right = o.right || '';
-    s.height = o.height || '';
-    s.zIndex = o.zIndex || '';
-    s.background = o.background || '';
-  }
-
-  // إزالة الـplaceholder
-  if (nscan.placeholder) { try { nscan.placeholder.remove(); } catch (e) {} nscan.placeholder = null; }
-
-  // فتح التمرير
-  document.documentElement.style.overflow = nscan.prevDocOverflow || '';
-  document.body.style.overflow = nscan.prevBodyOverflow || '';
-  nscan.prevDocOverflow = ''; nscan.prevBodyOverflow = '';
-  nscan.originalSlotStyle = null;
 
   if (nscan.slot) { nscan.slot.innerHTML = ''; nscan.slot = null; }
   if (nscan.hideBtn) {
@@ -291,15 +258,14 @@ async function closeNativeScanner() {
     if (btn) btn.style.display = '';
     nscan.hideBtn = null;
   }
-  nscan.onScan = null; nscan.lastCode = null;
+  nscan.onScan = null; nscan.lastCode = null; nscan.muteBtn = null;
 }
 
-// فحص دعم BarcodeDetector في المتصفح
+// ===== الماسح الويب =====
 function isBarcodeSupported() {
   return ('BarcodeDetector' in window) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
 }
 
-// فتح الماسح المدمج (للويب / المتصفح)
 async function openEmbeddedScanner(slotId, onScan, options) {
   if (emb.active || nscan.active) return;
   if (NATIVE_SCANNER) { openNativeScanner(slotId, onScan, options); return; }
@@ -324,6 +290,7 @@ async function openEmbeddedScanner(slotId, onScan, options) {
       <div class="es-frame"></div>
       <div class="es-hint">وجّه الباركود داخل الإطار</div>
       <div class="es-controls">
+        <button type="button" class="es-btn" id="es-btn-mute">🔊</button>
         <button type="button" class="es-btn" id="es-btn-focus">⚙️</button>
         <button type="button" class="es-btn" id="es-btn-close">✕</button>
       </div>
@@ -341,6 +308,21 @@ async function openEmbeddedScanner(slotId, onScan, options) {
   `;
 
   emb.video = slot.querySelector('.es-video');
+
+  emb.muteBtn = slot.querySelector('#es-btn-mute');
+  if (emb.muteBtn) {
+    try {
+      getSetting('scanner_muted', '0').then(v => {
+        emb.muted = v === '1';
+        if (emb.muteBtn) emb.muteBtn.textContent = emb.muted ? '🔇' : '🔊';
+      }).catch(() => {});
+    } catch (e) {}
+    emb.muteBtn.addEventListener('click', async () => {
+      emb.muted = !emb.muted;
+      emb.muteBtn.textContent = emb.muted ? '🔇' : '🔊';
+      try { await setSetting('scanner_muted', emb.muted ? '1' : '0'); } catch (e) {}
+    });
+  }
 
   try {
     emb.stream = await navigator.mediaDevices.getUserMedia({
@@ -384,7 +366,6 @@ async function openEmbeddedScanner(slotId, onScan, options) {
   }
 }
 
-// حلقة الكشف — مستمرة
 function detectLoop() {
   if (!emb.running) return;
   const video = emb.video;
@@ -449,7 +430,8 @@ function handleEmbeddedCode(code) {
   if (!isValidCheckDigit(code)) { emb.pendingCode = null; emb.pendingCount = 0; return; }
   emb.lastCode = code; emb.pendingCode = null; emb.pendingCount = 0;
   emb.processing = true;
-  if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  if (!emb.muted) playBeep();
+  if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
   if (typeof showInvoiceToast === 'function') showInvoiceToast('✓ ' + code);
   Promise.resolve()
     .then(() => (typeof emb.onScan === 'function' ? emb.onScan(code) : 'continue'))
@@ -464,7 +446,7 @@ function closeEmbeddedScanner() {
   if (emb.slot) { emb.slot.innerHTML = ''; emb.slot = null; }
   if (emb.hideBtn) { const btn = document.getElementById(emb.hideBtn); if (btn) btn.style.display = ''; emb.hideBtn = null; }
   emb.video = null; emb.detector = null; emb.lastCode = null;
-  emb.pendingCode = null; emb.pendingCount = 0; emb.onScan = null;
+  emb.pendingCode = null; emb.pendingCount = 0; emb.onScan = null; emb.muteBtn = null;
 }
 
 function toggleFocusPanel() {
