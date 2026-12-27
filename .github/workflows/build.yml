@@ -61,6 +61,20 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Add camera permission
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+              sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />|' "$MANIFEST"
+            fi
+            if ! grep -q 'android.hardware.camera' "$MANIFEST"; then
+              sed -i 's|</manifest>|<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n</manifest>|' "$MANIFEST"
+            fi
+            echo "=== MANIFEST ==="
+            cat "$MANIFEST"
+          fi
+
       - name: Build Debug APK
         run: |
           cd android
