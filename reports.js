@@ -60,7 +60,7 @@ async function generateReportPDF(elementId) {
   const element = document.getElementById(elementId);
   if (!element) throw new Error('report element not found');
   if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
-    alert('مكتبة إنشاء PDF لم تُحمَّل بعد.\nتأكد من الاتصال بالإنترنت مرة واحدة (مع VPN) ثم أعد المحاولة.');
+    alert('مكتبة إنشاء PDF غير متاحة.\nأعد تحميل التطبيق، وإذا استمرت المشكلة فتحقق من ملفات التطبيق.');
     throw new Error('libraries not loaded');
   }
   if (document.fonts && document.fonts.ready) {
