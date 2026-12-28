@@ -66,38 +66,87 @@ function updateActiveNav(path) {
 function renderHome(app) {
   app.innerHTML = `
     <div class="page">
-      <div class="top-card">
-        <div class="top-card-label">إجمالي الديون</div>
-        <div class="top-card-value" id="home-total-balance">0</div>
-        <div class="top-card-unit">ريال يمني</div>
+      <div class="dashboard-heading">
+        <div>
+          <span class="dashboard-kicker">نظرة اليوم</span>
+          <h1>${formatDateDisplay(getTodayISO())}</h1>
+        </div>
+        <a href="#/customers" class="icon-link" aria-label="بحث الزبائن">⌕</a>
       </div>
-      <div class="stat-row">
-        <div class="stat-box"><div class="stat-label">عدد الزبائن</div><div class="stat-value" id="home-customers-count">0</div></div>
-        <div class="stat-box"><div class="stat-label">عدد الفواتير</div><div class="stat-value" id="home-invoices-count">0</div></div>
+
+      <div class="balance-hero">
+        <div>
+          <div class="balance-hero-label">إجمالي ديون الزبائن</div>
+          <div class="balance-hero-value" id="home-total-balance">0</div>
+          <div class="balance-hero-unit">ريال يمني</div>
+        </div>
+        <div class="balance-hero-ring" aria-hidden="true"><span id="home-customers-count">0</span><small>زبون</small></div>
       </div>
-      <div class="section-title">إجراءات سريعة</div>
-      <div class="actions-grid">
-        <a href="#/invoice/new" class="action-btn primary"><div class="action-title">مشتريات جديدة</div><div class="action-desc">تسجيل فاتورة</div></a>
-        <a href="#/payment/new" class="action-btn"><div class="action-title">تسديد</div><div class="action-desc">دفعة من زبون</div></a>
-        <a href="#/customers" class="action-btn"><div class="action-title">الزبائن</div><div class="action-desc">قائمة وبحث</div></a>
-        <a href="#/products" class="action-btn"><div class="action-title">الأصناف</div><div class="action-desc">كتالوج المنتجات</div></a>
-        <a href="#/reports" class="action-btn"><div class="action-title">التقارير</div><div class="action-desc">PDF إلى واتساب</div></a>
-        <a href="#/settings" class="action-btn"><div class="action-title">الإعدادات</div><div class="action-desc">رقم واتساب</div></a>
+
+      <div class="home-metrics">
+        <div class="metric-card"><span class="metric-icon invoice">▣</span><div><small>فواتير اليوم</small><strong id="home-today-invoices">0</strong></div></div>
+        <div class="metric-card"><span class="metric-icon payment">✓</span><div><small>تسديدات اليوم</small><strong id="home-today-payments">0</strong></div></div>
+        <div class="metric-card"><span class="metric-icon product">▤</span><div><small>الأصناف</small><strong id="home-products-count">0</strong></div></div>
       </div>
+
+      <div class="section-heading">
+        <h2>عمليات سريعة</h2>
+        <span>الأكثر استخداماً</span>
+      </div>
+      <div class="quick-grid">
+        <a href="#/invoice/new" class="quick-action quick-primary"><span class="quick-icon">＋</span><span><strong>فاتورة جديدة</strong><small>إضافة مشتريات</small></span></a>
+        <a href="#/payment/new" class="quick-action"><span class="quick-icon">✓</span><span><strong>تسديد دفعة</strong><small>خفض رصيد زبون</small></span></a>
+        <a href="#/products" class="quick-action"><span class="quick-icon">▤</span><span><strong>الأصناف</strong><small>الأسعار والباركود</small></span></a>
+        <a href="#/reports" class="quick-action"><span class="quick-icon">▥</span><span><strong>التقارير</strong><small>يومي وشهري وكشف</small></span></a>
+      </div>
+
+      <div class="section-heading">
+        <h2>أعلى الأرصدة</h2>
+        <a href="#/customers">عرض الكل</a>
+      </div>
+      <div id="home-top-debtors" class="top-debtors"><div class="empty-state compact">جاري التحميل...</div></div>
     </div>`;
   if (dbReady) loadHomeStats();
 }
 
 function loadHomeStats() {
-  Promise.all([dbGetAll('customers'), dbGetAll('invoices'), dbGetAll('invoice_items'), dbGetAll('payments')])
-    .then(([customers, invoices, items, payments]) => {
+  Promise.all([dbGetAll('customers'), dbGetAll('invoices'), dbGetAll('invoice_items'), dbGetAll('payments'), dbGetAll('products')])
+    .then(([customers, invoices, items, payments, products]) => {
       const stats = calcGlobalStats(customers, invoices, items, payments);
       const balEl = document.getElementById('home-total-balance');
       const custEl = document.getElementById('home-customers-count');
-      const invEl = document.getElementById('home-invoices-count');
+      const todayInvEl = document.getElementById('home-today-invoices');
+      const todayPayEl = document.getElementById('home-today-payments');
+      const productsEl = document.getElementById('home-products-count');
       if (balEl) balEl.textContent = formatNumber(stats.totalBalance);
       if (custEl) custEl.textContent = formatNumber(stats.customersCount);
-      if (invEl) invEl.textContent = formatNumber(stats.invoicesCount);
+      if (productsEl) productsEl.textContent = formatNumber(products.length);
+
+      const today = getTodayISO();
+      const todayInvoices = invoices.filter((inv) => inv.status !== 'voided' && inv.invoice_date === today);
+      const todayInvoiceIds = new Set(todayInvoices.map((inv) => inv.id));
+      const todayDebt = items.filter((it) => todayInvoiceIds.has(it.invoice_id) && !it.deleted)
+        .reduce((sum, it) => sum + (Math.round(Number(it.price)) || 0), 0);
+      const todayPaid = payments.filter((p) => p.payment_date === today)
+        .reduce((sum, p) => sum + (Math.round(Number(p.amount)) || 0), 0);
+      if (todayInvEl) todayInvEl.textContent = formatNumber(todayDebt);
+      if (todayPayEl) todayPayEl.textContent = formatNumber(todayPaid);
+
+      const enriched = customers.map((customer) => ({
+        customer,
+        balance: calcCustomerStats(customer.id, invoices, items, payments).balance
+      })).filter((entry) => entry.balance > 0).sort((a, b) => b.balance - a.balance).slice(0, 5);
+
+      const debtorsEl = document.getElementById('home-top-debtors');
+      if (!debtorsEl) return;
+      debtorsEl.innerHTML = enriched.length
+        ? enriched.map((entry, index) => `
+          <a href="#/customer/${entry.customer.id}" class="debtor-row">
+            <span class="debtor-rank">${index + 1}</span>
+            <span class="debtor-info"><strong>${escapeHtml(entry.customer.name)}</strong><small>${escapeHtml(entry.customer.phone || 'بدون رقم')}</small></span>
+            <span class="debtor-balance"><strong>${formatNumber(entry.balance)}</strong><small>ريال</small></span>
+          </a>`).join('')
+        : '<div class="empty-state compact"><div class="empty-title">لا توجد ديون حالياً</div><div class="empty-desc">جميع الحسابات مسددة</div></div>';
     }).catch((err) => console.error('خطأ إحصائيات', err));
 }
 

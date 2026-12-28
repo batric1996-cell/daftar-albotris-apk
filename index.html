@@ -34,28 +34,45 @@
       align-items: center !important;
     }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="vendor/html2canvas.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
 </head>
 <body>
 
   <header class="app-header">
-    <div class="header-title">بقالة البوتريس</div>
-    <div class="header-logo">Al-Botris Grocery</div>
+    <a href="#/" class="header-brand" aria-label="الرئيسية">
+      <span class="header-mark">ب</span>
+      <span class="header-copy">
+        <strong>بقالة البوتريس</strong>
+        <small>دفتر الديون والأعمال اليومية</small>
+      </span>
+    </a>
+    <a href="#/settings" class="header-action" aria-label="الإعدادات">⚙</a>
   </header>
 
   <main id="app" class="app-main"></main>
 
   <nav class="bottom-nav">
-    <a href="#/" class="nav-item" data-route="#/">الرئيسية</a>
-    <a href="#/customers" class="nav-item" data-route="#/customers">الزبائن</a>
-    <a href="#/invoice/new" class="nav-item" data-route="#/invoice/new">مشتريات</a>
-    <a href="#/payment/new" class="nav-item" data-route="#/payment/new">تسديد</a>
-    <a href="#/reports" class="nav-item" data-route="#/reports">تقارير</a>
+    <a href="#/" class="nav-item" data-route="#/">
+      <span class="nav-icon">⌂</span><span>الرئيسية</span>
+    </a>
+    <a href="#/customers" class="nav-item" data-route="#/customers">
+      <span class="nav-icon">♙</span><span>الزبائن</span>
+    </a>
+    <a href="#/invoice/new" class="nav-item nav-item-primary" data-route="#/invoice/new">
+      <span class="nav-icon">＋</span><span>فاتورة</span>
+    </a>
+    <a href="#/payment/new" class="nav-item" data-route="#/payment/new">
+      <span class="nav-icon">✓</span><span>تسديد</span>
+    </a>
+    <a href="#/reports" class="nav-item" data-route="#/reports">
+      <span class="nav-icon">▤</span><span>تقارير</span>
+    </a>
   </nav>
 
   <script src="db.js"></script>
   <script src="calc.js"></script>
+  <script src="vendor/capacitor.js"></script>
   <script src="scanner.js"></script>
   <script src="products.js"></script>
   <script src="customers.js"></script>
@@ -65,6 +82,5 @@
   <script src="statements.js"></script>
   <script src="settings.js"></script>
   <script src="app.js"></script>
-  <script src="https://unpkg.com/@capacitor/core@6/dist/capacitor.js"></script>
 </body>
 </html>

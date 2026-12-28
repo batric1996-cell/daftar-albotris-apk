@@ -52,10 +52,18 @@ jobs:
           cp *.js www/ 2>/dev/null || true
           cp *.png www/ 2>/dev/null || true
           cp *.ttf www/ 2>/dev/null || true
+          cp -r vendor www/
           rm -f www/package.json www/capacitor.config.json
 
       - name: Install npm dependencies
         run: npm install
+
+      - name: Copy Capacitor runtime
+        run: |
+          test -f node_modules/@capacitor/core/dist/capacitor.js
+          mkdir -p vendor
+          cp node_modules/@capacitor/core/dist/capacitor.js vendor/capacitor.js
+          cp -r vendor www/
 
       - name: Add Android platform
         run: npx cap add android
