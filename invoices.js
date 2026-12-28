@@ -491,7 +491,7 @@ function saveInvoice(isEdit, invoice) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// تعديل: saveInvoiceNew — معاملة واحدة ذرية
+// مُعدَّل: معاملة واحدة ذرية (invoices + invoice_items)
 // ═══════════════════════════════════════════════════════════════
 function saveInvoiceNew(customerId, invoiceDate, items, errorEl, btn) {
   const now = new Date().toISOString();
@@ -542,8 +542,117 @@ function saveInvoiceNew(customerId, invoiceDate, items, errorEl, btn) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// تعديل: saveInvoiceEdit — معاملة واحدة ذرية
+// مُعدَّل: معاملة واحدة ذرية (update + add + update + delete)
 // ═══════════════════════════════════════════════════════════════
 function saveInvoiceEdit(invoice, customerId, invoiceDate, validItems, errorEl, btn) {
   Promise.all([dbGetAll('invoices'), dbGetAll('invoice_items'), dbGetAll('payments')])
-    .then(([invoices, all
+    .then(([invoices, allItems, payments]) => {
+      const oldInvoiceItems = allItems.filter((it) => it.invoice_id === invoice.id && !it.deleted);
+      const oldTotal = oldInvoiceItems.reduce((s, it) => s + (it.price || 0), 0);
+      const newTotal = validItems.reduce((s, it) => s + it.price, 0);
+
+      const customerPayments = payments.filter((p) => Number(p.customer_id) === customerId);
+      const totalPaid = customerPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const otherInvoices = invoices.filter((inv) => Number(inv.customer_id) === customerId && inv.status !== 'voided' && inv.id !== invoice.id);
+      const otherIds = otherInvoices.map((inv) => inv.id);
+      const otherItems = allItems.filter((it) => otherIds.includes(it.invoice_id) && !it.deleted);
+      const otherDebt = otherItems.reduce((s, it) => s + (it.price || 0), 0);
+
+      const newBalance = (otherDebt + newTotal) - totalPaid;
+      if (newBalance < 0) {
+        errorEl.textContent = 'لا يمكن حفظ التعديل — سيصبح الرصيد سالباً (' + formatNumber(newBalance) + '). عدّل التسديدات أولاً.';
+        errorEl.style.display = 'block';
+        btn.disabled = false; btn.textContent = 'حفظ الفاتورة';
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const updatedInvoice = Object.assign({}, invoice, { customer_id: customerId, invoice_date: invoiceDate, updated_at: now });
+
+      const oldById = {};
+      oldInvoiceItems.forEach((it) => { oldById[it.id] = it; });
+      const keptIds = new Set();
+      const toAdd = [];
+      const toUpdate = [];
+      validItems.forEach((it) => {
+        if (it.id) { keptIds.add(it.id); toUpdate.push(it); }
+        else { toAdd.push(it); }
+      });
+      const toDelete = oldInvoiceItems.filter((it) => !keptIds.has(it.id));
+
+      return openDB().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(['invoices', 'invoice_items'], 'readwrite');
+        const invStore = tx.objectStore('invoices');
+        const itemStore = tx.objectStore('invoice_items');
+        let failed = false;
+
+        invStore.put(updatedInvoice).onerror = (e) => { failed = true; reject(e.target.error); };
+
+        toAdd.forEach((it) => {
+          itemStore.add({
+            invoice_id: invoice.id,
+            item_name: it.item_name,
+            quantity: it.quantity,
+            unit_price: it.unit_price,
+            price: it.price,
+            deleted: false
+          }).onerror = (e) => { failed = true; reject(e.target.error); };
+        });
+
+        toUpdate.forEach((it) => {
+          const old = oldById[it.id];
+          if (!old) return;
+          itemStore.put(Object.assign({}, old, {
+            item_name: it.item_name,
+            quantity: it.quantity,
+            unit_price: it.unit_price,
+            price: it.price
+          })).onerror = (e) => { failed = true; reject(e.target.error); };
+        });
+
+        toDelete.forEach((it) => {
+          itemStore.put(Object.assign({}, it, { deleted: true })).onerror = (e) => { failed = true; reject(e.target.error); };
+        });
+
+        tx.oncomplete = () => { if (!failed) resolve({ toAdd, toUpdate, toDelete }); };
+        tx.onerror = () => { if (!failed) reject(tx.error); };
+        tx.onabort = () => { if (!failed) reject(tx.error || new Error('Transaction aborted')); };
+      })).then(({ toAdd, toUpdate, toDelete }) => {
+        return logAudit('invoice', invoice.id, 'edit',
+          { total: oldTotal, items_count: oldInvoiceItems.length },
+          { total: newTotal, items_count: validItems.length, added: toAdd.length, updated: toUpdate.length, deleted: toDelete.length }
+        );
+      }).then(() => { location.hash = '#/customer/' + customerId; })
+        .catch((err) => {
+          console.error('خطأ في الحفظ', err);
+          errorEl.textContent = 'حدث خطأ في الحفظ، حاول مرة أخرى';
+          errorEl.style.display = 'block';
+          btn.disabled = false; btn.textContent = 'حفظ الفاتورة';
+        });
+    });
+}
+
+function voidInvoice(invoice) {
+  Promise.all([dbGetAll('invoices'), dbGetAll('invoice_items'), dbGetAll('payments')])
+    .then(([invoices, allItems, payments]) => {
+      const customerId = Number(invoice.customer_id);
+      const customerPayments = payments.filter((p) => Number(p.customer_id) === customerId);
+      const totalPaid = customerPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const otherInvoices = invoices.filter((inv) => Number(inv.customer_id) === customerId && inv.status !== 'voided' && inv.id !== invoice.id);
+      const otherIds = otherInvoices.map((inv) => inv.id);
+      const otherItems = allItems.filter((it) => otherIds.includes(it.invoice_id) && !it.deleted);
+      const otherDebt = otherItems.reduce((s, it) => s + (it.price || 0), 0);
+      const newBalance = otherDebt - totalPaid;
+
+      if (newBalance < 0) {
+        alert('لا يمكن حذف الفاتورة — سيصبح الرصيد سالباً (' + formatNumber(newBalance) + '). عدّل التسديدات أولاً.');
+        return;
+      }
+
+      const updated = Object.assign({}, invoice, { status: 'voided', updated_at: new Date().toISOString() });
+      dbPut('invoices', updated)
+        .then(() => logAudit('invoice', invoice.id, 'void', { status: 'active' }, { status: 'voided' }))
+        .then(() => { location.hash = '#/customer/' + customerId; })
+        .catch((err) => { console.error('خطأ', err); alert('حدث خطأ في الحذف'); });
+    });
+}
