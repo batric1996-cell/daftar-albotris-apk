@@ -333,6 +333,42 @@ function showProductBarcodeDuplicateModal(app, duplicate) {
   const modal = document.createElement('div');
   modal.id = 'barcode-duplicate-modal';
   modal.innerHTML = `
+    <style>
+      #barcode-duplicate-modal {
+        position: fixed; inset: 0;
+        background: rgba(0,0,0,0.85); z-index: 10000;
+        display:flex; align-items:center; justify-content:center;
+        padding:20px; font-family:inherit;
+      }
+      #barcode-duplicate-modal .npm-card {
+        background: #fff; border-radius: 16px;
+        padding: 24px; width: 100%; max-width: 400px;
+        box-sizing: border-box;
+      }
+      #barcode-duplicate-modal .npm-header {
+        font-size: 20px; font-weight: 800; color: #0002f3;
+        text-align: center; margin-bottom: 8px;
+      }
+      #barcode-duplicate-modal .npm-barcode {
+        font-size: 12px; color: #666;
+        text-align: center; margin-bottom: 16px;
+        direction: ltr;
+      }
+      #barcode-duplicate-modal .npm-actions {
+        display: flex; gap: 10px; margin-top: 16px;
+      }
+      #barcode-duplicate-modal .npm-btn {
+        flex: 1; padding: 12px; border-radius: 10px;
+        font-family: inherit; font-size: 14px; font-weight: 800;
+        cursor: pointer; border: none;
+      }
+      #barcode-duplicate-modal .npm-btn-save {
+        background: #0002f3; color: #fff;
+      }
+      #barcode-duplicate-modal .npm-btn-cancel {
+        background: #f0f0f0; color: #111;
+      }
+    </style>
     <div class="npm-card">
       <div class="npm-header">الباركود مسجل مسبقاً</div>
       <div class="npm-barcode">${escapeHtml(String(duplicate.barcode || ''))}</div>
@@ -345,14 +381,6 @@ function showProductBarcodeDuplicateModal(app, duplicate) {
         <button type="button" class="npm-btn npm-btn-cancel" id="btn-cancel-duplicate">إلغاء</button>
       </div>
     </div>
-    <style>
-      #barcode-duplicate-modal {
-        position: fixed; inset: 0;
-        background: rgba(0,0,0,0.85); z-index: 10000;
-        display:flex; align-items:center; justify-content:center;
-        padding:20px; font-family:inherit;
-      }
-    </style>
   `;
   document.body.appendChild(modal);
 
@@ -361,7 +389,8 @@ function showProductBarcodeDuplicateModal(app, duplicate) {
     modal.remove();
     productsScreenMode = 'edit';
     productsScreenEditId = duplicate.id;
-    renderProductFormContent(app, duplicate);
+    const appEl = document.getElementById('app');
+    renderProductFormContent(appEl, duplicate);
   });
 }
 
@@ -577,6 +606,37 @@ function showProductImportPreview(app, importedProducts) {
     const modal = document.createElement('div');
     modal.id = 'product-import-modal';
     modal.innerHTML = `
+      <style>
+        #product-import-modal {
+          position: fixed; inset: 0;
+          background: rgba(0,0,0,0.85); z-index: 10000;
+          display:flex; align-items:center; justify-content:center;
+          padding:20px; font-family:inherit;
+        }
+        #product-import-modal .npm-card {
+          background: #fff; border-radius: 16px;
+          padding: 24px; width: 100%; max-width: 400px;
+          box-sizing: border-box;
+        }
+        #product-import-modal .npm-header {
+          font-size: 20px; font-weight: 800; color: #0002f3;
+          text-align: center; margin-bottom: 8px;
+        }
+        #product-import-modal .npm-actions {
+          display: flex; gap: 10px; margin-top: 16px;
+        }
+        #product-import-modal .npm-btn {
+          flex: 1; padding: 12px; border-radius: 10px;
+          font-family: inherit; font-size: 14px; font-weight: 800;
+          cursor: pointer; border: none;
+        }
+        #product-import-modal .npm-btn-save {
+          background: #0002f3; color: #fff;
+        }
+        #product-import-modal .npm-btn-cancel {
+          background: #f0f0f0; color: #111;
+        }
+      </style>
       <div class="npm-card">
         <div class="npm-header">معاينة استيراد الأصناف</div>
         <div style="text-align:right; line-height:1.9; margin:12px 0;">
@@ -603,14 +663,6 @@ function showProductImportPreview(app, importedProducts) {
           <button type="button" class="npm-btn npm-btn-cancel" id="btn-cancel-product-import">إلغاء</button>
         </div>
       </div>
-      <style>
-        #product-import-modal {
-          position: fixed; inset: 0;
-          background: rgba(0,0,0,0.85); z-index: 10000;
-          display:flex; align-items:center; justify-content:center;
-          padding:20px; font-family:inherit;
-        }
-      </style>
     `;
     document.body.appendChild(modal);
 
