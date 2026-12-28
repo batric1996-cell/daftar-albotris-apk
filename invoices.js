@@ -91,7 +91,6 @@ function renderInvoiceFormContent(app, isEdit, invoice, customers, selectedCusto
         font-size: 16px !important; padding: 14px !important;
         margin-bottom: 8px; border-radius: var(--radius);
       }
-      /* أثناء المسح: قائمة الأصناف قابلة للتمرير + auto-scroll */
       body.native-scan .invoice-items-list {
         max-height: 320px !important;
         overflow-y: auto !important;
@@ -175,7 +174,6 @@ function renderInvoiceFormContent(app, isEdit, invoice, customers, selectedCusto
   }
 }
 
-// ===== منطق مسح الباركود في الفاتورة =====
 async function scanInvoiceBarcode(code) {
   const products = await dbGetAll('products');
   const product = products.find((p) => p.barcode === code);
@@ -217,7 +215,6 @@ function addOrIncrementInvoiceItem(name, price) {
   renderInvoiceItems();
   updateInvoiceTotal();
 
-  // auto-scroll أثناء المسح — ليظهر آخر صنف
   if (document.body.classList.contains('native-scan')) {
     const listEl = document.getElementById('invoice-items-list');
     if (listEl) listEl.scrollTop = listEl.scrollHeight;
@@ -325,7 +322,6 @@ function showInvoiceToast(message) {
   setTimeout(() => toast.remove(), 2000);
 }
 
-// ===== عرض الأصناف =====
 function renderInvoiceItems() {
   const listEl = document.getElementById('invoice-items-list');
   if (!listEl) return;
@@ -459,7 +455,6 @@ function updateInvoiceTotal() {
   totalEl.textContent = formatNumber(total);
 }
 
-// ===== الحفظ =====
 function saveInvoice(isEdit, invoice) {
   const customerEl = document.getElementById('invoice-customer');
   const dateEl = document.getElementById('invoice-date');
@@ -495,19 +490,40 @@ function saveInvoice(isEdit, invoice) {
   else saveInvoiceNew(customerId, invoiceDate, validItems, errorEl, btn);
 }
 
+// ═══════════════════════════════════════════════════════════════
+// تعديل: saveInvoiceNew — معاملة واحدة ذرية
+// ═══════════════════════════════════════════════════════════════
 function saveInvoiceNew(customerId, invoiceDate, items, errorEl, btn) {
   const now = new Date().toISOString();
   const newInvoice = { customer_id: customerId, invoice_date: invoiceDate, created_at: now, updated_at: now, status: 'active' };
 
-  dbAdd('invoices', newInvoice)
-    .then((invoiceId) => {
-      const ops = items.map((it) => dbAdd('invoice_items', {
-        invoice_id: invoiceId, item_name: it.item_name,
-        quantity: it.quantity, unit_price: it.unit_price,
-        price: it.price, deleted: false
-      }));
-      return Promise.all(ops).then(() => invoiceId);
-    })
+  openDB().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(['invoices', 'invoice_items'], 'readwrite');
+    const invStore = tx.objectStore('invoices');
+    const itemStore = tx.objectStore('invoice_items');
+    const invReq = invStore.add(newInvoice);
+    let invoiceId;
+    let failed = false;
+
+    invReq.onsuccess = () => {
+      invoiceId = invReq.result;
+      items.forEach((it) => {
+        itemStore.add({
+          invoice_id: invoiceId,
+          item_name: it.item_name,
+          quantity: it.quantity,
+          unit_price: it.unit_price,
+          price: it.price,
+          deleted: false
+        });
+      });
+    };
+    invReq.onerror = () => { failed = true; reject(invReq.error); };
+
+    tx.oncomplete = () => { if (!failed) resolve(invoiceId); };
+    tx.onerror = () => { if (!failed) reject(tx.error); };
+    tx.onabort = () => { if (!failed) reject(tx.error || new Error('Transaction aborted')); };
+  }))
     .then((invoiceId) => {
       const total = items.reduce((s, i) => s + i.price, 0);
       return logAudit('invoice', invoiceId, 'add', null, {
@@ -525,100 +541,9 @@ function saveInvoiceNew(customerId, invoiceDate, items, errorEl, btn) {
     });
 }
 
+// ═══════════════════════════════════════════════════════════════
+// تعديل: saveInvoiceEdit — معاملة واحدة ذرية
+// ═══════════════════════════════════════════════════════════════
 function saveInvoiceEdit(invoice, customerId, invoiceDate, validItems, errorEl, btn) {
   Promise.all([dbGetAll('invoices'), dbGetAll('invoice_items'), dbGetAll('payments')])
-    .then(([invoices, allItems, payments]) => {
-      const oldInvoiceItems = allItems.filter((it) => it.invoice_id === invoice.id && !it.deleted);
-      const oldTotal = oldInvoiceItems.reduce((s, it) => s + (it.price || 0), 0);
-      const newTotal = validItems.reduce((s, it) => s + it.price, 0);
-
-      const customerPayments = payments.filter((p) => Number(p.customer_id) === customerId);
-      const totalPaid = customerPayments.reduce((s, p) => s + (p.amount || 0), 0);
-      const otherInvoices = invoices.filter((inv) => Number(inv.customer_id) === customerId && inv.status !== 'voided' && inv.id !== invoice.id);
-      const otherIds = otherInvoices.map((inv) => inv.id);
-      const otherItems = allItems.filter((it) => otherIds.includes(it.invoice_id) && !it.deleted);
-      const otherDebt = otherItems.reduce((s, it) => s + (it.price || 0), 0);
-
-      const newBalance = (otherDebt + newTotal) - totalPaid;
-      if (newBalance < 0) {
-        errorEl.textContent = 'لا يمكن حفظ التعديل — سيصبح الرصيد سالباً (' + formatNumber(newBalance) + '). عدّل التسديدات أولاً.';
-        errorEl.style.display = 'block';
-        btn.disabled = false; btn.textContent = 'حفظ الفاتورة';
-        return;
-      }
-
-      const now = new Date().toISOString();
-      const updatedInvoice = Object.assign({}, invoice, { customer_id: customerId, invoice_date: invoiceDate, updated_at: now });
-
-      const oldById = {};
-      oldInvoiceItems.forEach((it) => { oldById[it.id] = it; });
-      const keptIds = new Set();
-      const toAdd = [];
-      const toUpdate = [];
-      validItems.forEach((it) => {
-        if (it.id) { keptIds.add(it.id); toUpdate.push(it); }
-        else { toAdd.push(it); }
-      });
-      const toDelete = oldInvoiceItems.filter((it) => !keptIds.has(it.id));
-
-      dbPut('invoices', updatedInvoice)
-        .then(() => {
-          const ops = [];
-          toAdd.forEach((it) => {
-            ops.push(dbAdd('invoice_items', {
-              invoice_id: invoice.id, item_name: it.item_name,
-              quantity: it.quantity, unit_price: it.unit_price,
-              price: it.price, deleted: false
-            }));
-          });
-          toUpdate.forEach((it) => {
-            const old = oldById[it.id];
-            if (!old) return;
-            ops.push(dbPut('invoice_items', Object.assign({}, old, {
-              item_name: it.item_name, quantity: it.quantity,
-              unit_price: it.unit_price, price: it.price
-            })));
-          });
-          toDelete.forEach((it) => {
-            ops.push(dbPut('invoice_items', Object.assign({}, it, { deleted: true })));
-          });
-          return Promise.all(ops);
-        })
-        .then(() => logAudit('invoice', invoice.id, 'edit',
-          { total: oldTotal, items_count: oldInvoiceItems.length },
-          { total: newTotal, items_count: validItems.length, added: toAdd.length, updated: toUpdate.length, deleted: toDelete.length }
-        ))
-        .then(() => { location.hash = '#/customer/' + customerId; })
-        .catch((err) => {
-          console.error('خطأ في الحفظ', err);
-          errorEl.textContent = 'حدث خطأ في الحفظ، حاول مرة أخرى';
-          errorEl.style.display = 'block';
-          btn.disabled = false; btn.textContent = 'حفظ الفاتورة';
-        });
-    });
-}
-
-function voidInvoice(invoice) {
-  Promise.all([dbGetAll('invoices'), dbGetAll('invoice_items'), dbGetAll('payments')])
-    .then(([invoices, allItems, payments]) => {
-      const customerId = Number(invoice.customer_id);
-      const customerPayments = payments.filter((p) => Number(p.customer_id) === customerId);
-      const totalPaid = customerPayments.reduce((s, p) => s + (p.amount || 0), 0);
-      const otherInvoices = invoices.filter((inv) => Number(inv.customer_id) === customerId && inv.status !== 'voided' && inv.id !== invoice.id);
-      const otherIds = otherInvoices.map((inv) => inv.id);
-      const otherItems = allItems.filter((it) => otherIds.includes(it.invoice_id) && !it.deleted);
-      const otherDebt = otherItems.reduce((s, it) => s + (it.price || 0), 0);
-      const newBalance = otherDebt - totalPaid;
-
-      if (newBalance < 0) {
-        alert('لا يمكن حذف الفاتورة — سيصبح الرصيد سالباً (' + formatNumber(newBalance) + '). عدّل التسديدات أولاً.');
-        return;
-      }
-
-      const updated = Object.assign({}, invoice, { status: 'voided', updated_at: new Date().toISOString() });
-      dbPut('invoices', updated)
-        .then(() => logAudit('invoice', invoice.id, 'void', { status: 'active' }, { status: 'voided' }))
-        .then(() => { location.hash = '#/customer/' + customerId; })
-        .catch((err) => { console.error('خطأ', err); alert('حدث خطأ في الحذف'); });
-    });
-}
+    .then(([invoices, all
