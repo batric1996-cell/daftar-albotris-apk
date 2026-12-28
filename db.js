@@ -15,7 +15,6 @@ function openDB() {
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
 
-      // جدول الزبائن
       if (!db.objectStoreNames.contains('customers')) {
         const store = db.createObjectStore('customers', { keyPath: 'id', autoIncrement: true });
         store.createIndex('name', 'name', { unique: false });
@@ -23,7 +22,6 @@ function openDB() {
         store.createIndex('created_at', 'created_at', { unique: false });
       }
 
-      // جدول الفواتير
       if (!db.objectStoreNames.contains('invoices')) {
         const store = db.createObjectStore('invoices', { keyPath: 'id', autoIncrement: true });
         store.createIndex('customer_id', 'customer_id', { unique: false });
@@ -32,14 +30,12 @@ function openDB() {
         store.createIndex('status', 'status', { unique: false });
       }
 
-      // جدول أصناف الفواتير
       if (!db.objectStoreNames.contains('invoice_items')) {
         const store = db.createObjectStore('invoice_items', { keyPath: 'id', autoIncrement: true });
         store.createIndex('invoice_id', 'invoice_id', { unique: false });
         store.createIndex('item_name', 'item_name', { unique: false });
       }
 
-      // جدول التسديدات
       if (!db.objectStoreNames.contains('payments')) {
         const store = db.createObjectStore('payments', { keyPath: 'id', autoIncrement: true });
         store.createIndex('customer_id', 'customer_id', { unique: false });
@@ -47,14 +43,12 @@ function openDB() {
         store.createIndex('created_at', 'created_at', { unique: false });
       }
 
-      // جدول التقارير اليومية
       if (!db.objectStoreNames.contains('daily_reports')) {
         const store = db.createObjectStore('daily_reports', { keyPath: 'id', autoIncrement: true });
         store.createIndex('report_date', 'report_date', { unique: false });
         store.createIndex('report_month', 'report_month', { unique: false });
       }
 
-      // جدول سجل التعديلات
       if (!db.objectStoreNames.contains('audit_logs')) {
         const store = db.createObjectStore('audit_logs', { keyPath: 'id', autoIncrement: true });
         store.createIndex('entity_type', 'entity_type', { unique: false });
@@ -62,12 +56,10 @@ function openDB() {
         store.createIndex('created_at', 'created_at', { unique: false });
       }
 
-      // جدول الإعدادات
       if (!db.objectStoreNames.contains('app_settings')) {
         db.createObjectStore('app_settings', { keyPath: 'key' });
       }
 
-      // جدول الأصناف (كتالوج المنتجات) — v27
       if (!db.objectStoreNames.contains('products')) {
         const store = db.createObjectStore('products', { keyPath: 'id', autoIncrement: true });
         store.createIndex('barcode', 'barcode', { unique: false });
@@ -87,13 +79,22 @@ function openDB() {
   });
 }
 
+// ═══════════════════════════════════════════════════════════════
+// تعديل: انتظار transaction.oncomplete بدل request.onsuccess
+// ═══════════════════════════════════════════════════════════════
+
 function dbAdd(storeName, data) {
   return openDB().then((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.add(data);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    let result;
+    let failed = false;
+    req.onsuccess = () => { result = req.result; };
+    req.onerror = () => { failed = true; reject(req.error); };
+    tx.oncomplete = () => { if (!failed) resolve(result); };
+    tx.onerror = () => { if (!failed) reject(tx.error); };
+    tx.onabort = () => { if (!failed) reject(tx.error || new Error('Transaction aborted')); };
   }));
 }
 
@@ -102,8 +103,27 @@ function dbPut(storeName, data) {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.put(data);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    let result;
+    let failed = false;
+    req.onsuccess = () => { result = req.result; };
+    req.onerror = () => { failed = true; reject(req.error); };
+    tx.oncomplete = () => { if (!failed) resolve(result); };
+    tx.onerror = () => { if (!failed) reject(tx.error); };
+    tx.onabort = () => { if (!failed) reject(tx.error || new Error('Transaction aborted')); };
+  }));
+}
+
+function dbDelete(storeName, key) {
+  return openDB().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const req = store.delete(key);
+    let failed = false;
+    req.onsuccess = () => {};
+    req.onerror = () => { failed = true; reject(req.error); };
+    tx.oncomplete = () => { if (!failed) resolve(true); };
+    tx.onerror = () => { if (!failed) reject(tx.error); };
+    tx.onabort = () => { if (!failed) reject(tx.error || new Error('Transaction aborted')); };
   }));
 }
 
@@ -138,18 +158,6 @@ function dbGetAllByIndex(storeName, indexName, value) {
   }));
 }
 
-// حذف سجل نهائياً — v27
-function dbDelete(storeName, key) {
-  return openDB().then((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
-    const req = store.delete(key);
-    req.onsuccess = () => resolve(true);
-    req.onerror = () => reject(req.error);
-  }));
-}
-
-// إضافة سجل مراجعة (لا يُعدل ولا يُحذف)
 function logAudit(entityType, entityId, action, oldData, newData) {
   return dbAdd('audit_logs', {
     entity_type: entityType,
@@ -161,7 +169,6 @@ function logAudit(entityType, entityId, action, oldData, newData) {
   });
 }
 
-// قراءة إعداد
 function getSetting(key, defaultValue) {
   return dbGet('app_settings', key).then((row) => {
     if (row && typeof row.value !== 'undefined') return row.value;
@@ -169,7 +176,6 @@ function getSetting(key, defaultValue) {
   });
 }
 
-// حفظ إعداد
 function setSetting(key, value) {
   return dbPut('app_settings', { key: key, value: value });
 }
